@@ -422,7 +422,7 @@ export default function ProjectDocumentsTab({ project, demoMode }) {
               {MAX_VERSIONS_PER_DOC} versions
             </span>{" "}
             per document
-            {demoMode ? " · Sample demo data" : " · Saved per tenant"}
+            {demoMode ? null : " · Saved per tenant"}
           </p>
         </div>
         <button

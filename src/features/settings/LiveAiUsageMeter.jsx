@@ -103,9 +103,6 @@ export default function LiveAiUsageMeter() {
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <span className="font-medium text-gray-700 dark:text-gray-200">
             AI tokens this month
-            {state?.sample ? (
-              <span className="ml-2 text-xs font-normal text-gray-400 dark:text-gray-500">sample data</span>
-            ) : null}
           </span>
           <span className="tabular-nums text-gray-600 dark:text-gray-300">
             {error && !state ? (

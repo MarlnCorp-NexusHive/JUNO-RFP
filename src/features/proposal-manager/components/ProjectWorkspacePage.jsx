@@ -2538,11 +2538,6 @@ export default function ProjectWorkspacePage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {demoMode ? (
-            <span className="inline-flex self-start rounded-full bg-[#D8E0EA] px-2.5 py-1 text-[11px] font-semibold text-[#3D4F66] ring-1 ring-[#3D4F66]/20 dark:bg-[#2A3548] dark:text-[#B8C5D6] dark:ring-[#8FA3B8]/30">
-              {tx("demoBadge", "Demo data")}
-            </span>
-          ) : null}
           <Link to="/app/grant-pipeline" className={GRANARY_BTN_SECONDARY}>
             {tx("openGrantPipeline", "Grant pipeline")}
           </Link>

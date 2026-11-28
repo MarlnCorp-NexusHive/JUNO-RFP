@@ -461,11 +461,6 @@ export default function ProposalManagerCalendar() {
             <p className="text-gray-600 dark:text-gray-300 mt-1">
               {t("proposalManagerCalendar.subtitle")}
             </p>
-            {hasDemo && (
-              <span className="inline-flex mt-2 items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800/50">
-                {t("proposalManagerCalendar.demoBadge")}
-              </span>
-            )}
           </div>
           <div
             className="flex flex-wrap items-center gap-3"
