@@ -49,6 +49,12 @@ function describeRequest(method, urlPath = "") {
     if (m === "DELETE") return { area: "Settings", action: "Reset workspace settings" };
     return { area: "Settings", action: "Updated workspace settings" };
   }
+  if (p.startsWith("/trial/content-hub")) {
+    if (m === "DELETE") return { area: "Content Hub", action: "Removed Q&A" };
+    if (m === "PATCH") return { area: "Content Hub", action: "Edited Q&A" };
+    if (p.endsWith("/bulk")) return { area: "Content Hub", action: "Added Q&As" };
+    return { area: "Content Hub", action: "Added Q&A" };
+  }
   if (p.startsWith("/trial/documents")) {
     if (p.endsWith("/restore")) return { area: "Documents", action: "Restored document version" };
     if (m === "DELETE") return { area: "Documents", action: "Deleted document version" };

@@ -15,7 +15,14 @@ import {
 } from "../data/boilerplateCapabilities.js";
 import { scopedStorageKey } from "../../../services/tenantScopedStorage.js";
 import { isTrialMode } from "../../../services/trialAuthSession.js";
-import { persistTrialFeatureData, canUseTrialFeatures, loadTrialFeatureData } from "../../../services/trialFeatureApi.js";
+import { persistTrialFeatureData, canUseTrialFeatures, fetchTrialFeature } from "../../../services/trialFeatureApi.js";
+import {
+  fetchQaLibraryFromServer,
+  pushQaItemsToServer,
+  patchQaItemOnServer,
+  deleteQaItemOnServer,
+  deleteQaItemsForSourceOnServer,
+} from "../../../services/contentHubApi.js";
 
 const KEYS = {
   FOLDERS: "proposal_manager_workspace_folders",
@@ -25,7 +32,75 @@ const KEYS = {
 };
 
 export const CONTENT_HUB_CHANGED_EVENT = "juno-content-hub-changed";
+export const CONTENT_HUB_SYNC_ERROR_EVENT = "juno-content-hub-sync-error";
 export const WORKSPACE_DOCS_CHANGED_EVENT = "juno-workspace-docs-changed";
+
+// ——— Trial Q&A sync: per-item writes, applied in order, errors surfaced ———
+let contentHubSyncQueue = Promise.resolve();
+let contentHubPending = 0;
+let contentHubNeedsResync = false;
+// Last failed write, kept so the resync warning can show it together (one banner, both messages).
+let contentHubLastSaveError = "";
+
+function notifyContentHubSyncError(message) {
+  try {
+    window.dispatchEvent(new CustomEvent(CONTENT_HUB_SYNC_ERROR_EVENT, { detail: { message } }));
+  } catch {
+    /* ignore */
+  }
+}
+
+function errorDetailOf(err) {
+  return err?.response?.data?.error || err?.message || "network error";
+}
+
+/** Reload the library from the server. If the server can't be reached, keep the local copy. */
+async function resyncContentHubFromServer() {
+  try {
+    const list = await fetchQaLibraryFromServer();
+    localStorage.setItem(scopedStorageKey(KEYS.CONTENT_HUB_QA), JSON.stringify(list));
+    contentHubLastSaveError = "";
+    notifyContentHubChanged();
+    return true;
+  } catch (err) {
+    console.warn("[content-hub] resync failed; keeping local copy:", errorDetailOf(err));
+    const reconnect =
+      "Content Hub could not reach the server. Changes shown here are not saved yet. Reconnect and reopen Content Hub.";
+    notifyContentHubSyncError([contentHubLastSaveError, reconnect].filter(Boolean).join(" "));
+    return false;
+  }
+}
+
+/**
+ * Queue one server write for trial tenants. Writes run one at a time so an edit can't
+ * reach the server before the add it depends on. A failed write is reported, then the
+ * list is reloaded from the server once the queue is empty.
+ */
+function enqueueContentHubSync(label, op) {
+  if (!canUseTrialFeatures()) return;
+  contentHubPending += 1;
+  contentHubSyncQueue = contentHubSyncQueue
+    .then(() => op())
+    .catch((err) => {
+      contentHubNeedsResync = true;
+      const detail = errorDetailOf(err);
+      console.warn(`[content-hub] ${label} failed:`, detail);
+      contentHubLastSaveError = `Could not save this Q&A change (${label}): ${detail}.`;
+      notifyContentHubSyncError(contentHubLastSaveError);
+    })
+    .then(async () => {
+      contentHubPending -= 1;
+      if (contentHubPending === 0 && contentHubNeedsResync) {
+        contentHubNeedsResync = false;
+        await resyncContentHubFromServer();
+      }
+    });
+}
+
+/** Resolves once every queued Content Hub write has reached the server (or failed). */
+export function flushContentHubSync() {
+  return contentHubSyncQueue;
+}
 
 function notifyContentHubChanged() {
   try {
@@ -76,7 +151,7 @@ function save(key, data) {
       void persistTrialFeatureData("workspace", { folders, documents });
     }
     if (key === KEYS.CONTENT_HUB_QA) {
-      void persistTrialFeatureData("contentHub", { qaLibrary: Array.isArray(data) ? data : [] });
+      // Q&A items are synced one by one (see enqueueContentHubSync); never PUT the whole list here.
       notifyContentHubChanged();
     }
   } else if (key === KEYS.CONTENT_HUB_QA) {
@@ -233,15 +308,17 @@ export function saveContentHubQAs(qas) {
 export function addContentHubQA({ question, answer, tags = [], sourceDocumentId = null }) {
   const qas = getContentHubQAs();
   const id = `qa_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-  qas.push({
+  const item = {
     id,
     question,
     answer,
     tags: Array.isArray(tags) ? [...tags] : [],
     sourceDocumentId,
     createdAt: new Date().toISOString(),
-  });
+  };
+  qas.push(item);
   saveContentHubQAs(qas);
+  enqueueContentHubSync("add Q&A", () => pushQaItemsToServer(item));
   return id;
 }
 
@@ -310,11 +387,13 @@ export function upsertWorkspaceAnswerInContentHub({
       updatedAt: new Date().toISOString(),
     };
     saveContentHubQAs(qas);
+    const changed = qas[idx];
+    enqueueContentHubSync("update Q&A", () => pushQaItemsToServer(changed));
     return qas[idx].id;
   }
 
   const id = `qa_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-  qas.push({
+  const item = {
     id,
     question: qText,
     answer: aText,
@@ -323,18 +402,29 @@ export function upsertWorkspaceAnswerInContentHub({
     workspaceResponseKey: workspaceResponseKey || null,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-  });
+  };
+  qas.push(item);
   saveContentHubQAs(qas);
+  enqueueContentHubSync("save RFP answer", () => pushQaItemsToServer(item));
   return id;
 }
 
 export function updateContentHubQA(id, updates) {
   const qas = getContentHubQAs().map((q) => (q.id === id ? { ...q, ...updates } : q));
   saveContentHubQAs(qas);
+  enqueueContentHubSync("edit Q&A", () => patchQaItemOnServer(id, updates));
 }
 
 export function deleteContentHubQA(id) {
   saveContentHubQAs(getContentHubQAs().filter((q) => q.id !== id));
+  enqueueContentHubSync("delete Q&A", async () => {
+    try {
+      await deleteQaItemOnServer(id);
+    } catch (err) {
+      // Already gone on the server (e.g. never synced): nothing to delete.
+      if (err?.response?.status !== 404) throw err;
+    }
+  });
 }
 
 // Append extracted Q&As from Workspace / Source Docs (merge tags with document-type tags)
@@ -351,6 +441,7 @@ export function appendExtractedQAs(extractedQAs, documentTypeId, sourceDocumentI
     ),
   );
   let added = 0;
+  const newItems = [];
   (extractedQAs || []).forEach(({ question, answer, tags }) => {
     const qText = String(question || "").trim() || "(No question text)";
     const key = qText.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 240);
@@ -363,17 +454,22 @@ export function appendExtractedQAs(extractedQAs, documentTypeId, sourceDocumentI
         ...tagFromType,
       ]),
     ].slice(0, 10);
-    qas.push({
+    const item = {
       id,
       question: qText,
       answer: String(answer || "").trim() || "(No answer text)",
       tags: mergedTags.length ? mergedTags : ["General"],
       sourceDocumentId: sourceDocumentId || null,
       createdAt: new Date().toISOString(),
-    });
+    };
+    qas.push(item);
+    newItems.push(item);
     added += 1;
   });
-  if (added > 0) saveContentHubQAs(qas);
+  if (added > 0) {
+    saveContentHubQAs(qas);
+    enqueueContentHubSync(`save ${added} extracted Q&A(s)`, () => pushQaItemsToServer(newItems));
+  }
   return added;
 }
 
@@ -381,6 +477,8 @@ export function appendExtractedQAs(extractedQAs, documentTypeId, sourceDocumentI
 export function replaceExtractedQAsInContentHub(sourceDocumentId, extractedQAs, documentTypeId, documentTypeToTags) {
   const without = getContentHubQAs().filter((q) => q.sourceDocumentId !== sourceDocumentId);
   saveContentHubQAs(without);
+  // Queue the server-side delete first so the new rows are pushed after the old ones are gone.
+  enqueueContentHubSync("replace source Q&As", () => deleteQaItemsForSourceOnServer(sourceDocumentId));
   return appendExtractedQAs(extractedQAs, documentTypeId, sourceDocumentId, documentTypeToTags);
 }
 
@@ -429,9 +527,13 @@ export function buildQaLibraryContextForRequirement(requirementText, opts = {}) 
 /** Pull trial workspace + content hub from backend into scoped localStorage. */
 export async function hydrateWorkspaceFromBackend() {
   if (!canUseTrialFeatures()) return;
-  const [ws, hub] = await Promise.all([
-    loadTrialFeatureData("workspace", { folders: [], documents: [] }),
-    loadTrialFeatureData("contentHub", { qaLibrary: [] }),
+  await flushContentHubSync();
+  // Strict reads: a failed request must leave the local copy alone, never blank it.
+  const [ws, hubList] = await Promise.all([
+    fetchTrialFeature("workspace")
+      .then((res) => res?.data ?? { folders: [], documents: [] }) // never saved yet = empty
+      .catch(() => null), // null = server unreachable; keep local folders and documents
+    fetchQaLibraryFromServer().catch(() => null), // null = server unreachable; keep local Q&As
   ]);
   if (Array.isArray(ws?.folders)) {
     localStorage.setItem(scopedStorageKey(KEYS.FOLDERS), JSON.stringify(ws.folders));
@@ -439,18 +541,25 @@ export async function hydrateWorkspaceFromBackend() {
   if (Array.isArray(ws?.documents)) {
     localStorage.setItem(scopedStorageKey(KEYS.DOCUMENTS), JSON.stringify(ws.documents));
   }
-  if (Array.isArray(hub?.qaLibrary)) {
-    localStorage.setItem(scopedStorageKey(KEYS.CONTENT_HUB_QA), JSON.stringify(hub.qaLibrary));
+  if (Array.isArray(hubList)) {
+    localStorage.setItem(scopedStorageKey(KEYS.CONTENT_HUB_QA), JSON.stringify(hubList));
     notifyContentHubChanged();
   }
 }
 
-/** Trial: load Content Hub Q&A library from backend only. */
+/** Trial: load Content Hub Q&A library from backend. Keeps the local copy if the server can't be reached. */
 export async function hydrateContentHubFromBackend() {
   if (!canUseTrialFeatures()) return getContentHubQAs();
-  const hub = await loadTrialFeatureData("contentHub", { qaLibrary: [] });
-  if (Array.isArray(hub?.qaLibrary)) {
-    localStorage.setItem(scopedStorageKey(KEYS.CONTENT_HUB_QA), JSON.stringify(hub.qaLibrary));
+  await flushContentHubSync();
+  try {
+    const list = await fetchQaLibraryFromServer();
+    localStorage.setItem(scopedStorageKey(KEYS.CONTENT_HUB_QA), JSON.stringify(list));
+    notifyContentHubChanged();
+  } catch (err) {
+    console.warn("[content-hub] load failed; keeping local copy:", errorDetailOf(err));
+    notifyContentHubSyncError(
+      "Content Hub could not load from the server, so the list shown may be out of date. Reconnect and reopen Content Hub.",
+    );
   }
   return getContentHubQAs();
 }

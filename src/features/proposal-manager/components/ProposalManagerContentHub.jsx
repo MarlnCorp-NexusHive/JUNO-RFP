@@ -8,6 +8,7 @@ import {
   ensureBoilerplateLibrary,
   hydrateContentHubFromBackend,
   CONTENT_HUB_CHANGED_EVENT,
+  CONTENT_HUB_SYNC_ERROR_EVENT,
 } from "../services/proposalManagerStorage";
 import { FiTag, FiPlus, FiTrash2, FiCopy, FiFileText, FiZap, FiRefreshCw, FiLayers, FiUpload, FiX, FiDownload, FiSearch } from "react-icons/fi";
 import { useProposalIssuer } from "./ProposalIssuerContext";
@@ -52,6 +53,7 @@ export default function ProposalManagerContentHub() {
   const [response, setResponse] = useState("");
   const [loading, setLoading] = useState(false);
   const [slideLoading, setSlideLoading] = useState(false);
+  const [syncError, setSyncError] = useState("");
   const [slideError, setSlideError] = useState("");
   const [workDocLoading, setWorkDocLoading] = useState(false);
   const [workDocError, setWorkDocError] = useState("");
@@ -103,10 +105,24 @@ export default function ProposalManagerContentHub() {
     const onChanged = () => {
       if (!cancelled) setQas(getContentHubQAs());
     };
+    const onSyncError = (e) => {
+      if (!cancelled) setSyncError(String(e?.detail?.message || "Content Hub could not save this change."));
+    };
+    // Other team members may have changed the library: refresh when this window is focused again.
+    const onFocus = () => {
+      if (cancelled || !isTrialUserSession()) return;
+      hydrateContentHubFromBackend().then(() => {
+        if (!cancelled) setQas(getContentHubQAs());
+      });
+    };
     window.addEventListener(CONTENT_HUB_CHANGED_EVENT, onChanged);
+    window.addEventListener(CONTENT_HUB_SYNC_ERROR_EVENT, onSyncError);
+    window.addEventListener("focus", onFocus);
     return () => {
       cancelled = true;
       window.removeEventListener(CONTENT_HUB_CHANGED_EVENT, onChanged);
+      window.removeEventListener(CONTENT_HUB_SYNC_ERROR_EVENT, onSyncError);
+      window.removeEventListener("focus", onFocus);
     };
   }, [location.pathname]);
 
@@ -308,6 +324,23 @@ export default function ProposalManagerContentHub() {
           </h1>
           <p className="text-gray-600 dark:text-gray-400 mt-1">{t("proposalManagerContentHub.description")}</p>
         </div>
+
+        {syncError ? (
+          <div
+            role="alert"
+            className="flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
+          >
+            <span>{syncError}</span>
+            <button
+              type="button"
+              onClick={() => setSyncError("")}
+              className="shrink-0 text-red-700 hover:text-red-900 dark:text-red-300"
+              aria-label="Dismiss"
+            >
+              <FiX />
+            </button>
+          </div>
+        ) : null}
 
         <section
           className="bg-white dark:bg-gray-800 rounded-xl shadow border border-gray-200 dark:border-gray-700 p-4"

@@ -4,6 +4,7 @@ import { attachTrialContext, meterTrialAi } from "./authMiddleware.js";
 import { aiSettingsRouter, attachAiRequestContext } from "./aiUsageTelemetry.js";
 import { activityRouter, recordTrialActivityMiddleware } from "./activityFeed.js";
 import { documentVersionsRouter } from "./documentVersions.js";
+import { contentHubRouter } from "./contentHubRoutes.js";
 import trialRoutes from "./trialRoutes.js";
 import featureRoutes from "./featureRoutes.js";
 import { getFeaturesStoragePath } from "./featureStore.js";
@@ -177,6 +178,7 @@ export function registerTrialSystem(app) {
   app.use("/trial/settings", aiSettingsRouter);
   app.use("/trial/activity", activityRouter);
   app.use("/trial/documents", documentVersionsRouter);
+  app.use("/trial/content-hub", contentHubRouter);
 
   app.use((req, res, next) => {
     if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return next();
