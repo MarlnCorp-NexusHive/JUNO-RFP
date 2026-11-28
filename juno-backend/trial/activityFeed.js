@@ -28,6 +28,7 @@ const FEATURE_LABELS = {
   awardManagement: "Award Management",
   projectWorkspace: "Project Workspace",
   grantPipeline: "Grant Pipeline",
+  documentVersions: "Documents",
   settings: "Settings",
 };
 
@@ -47,6 +48,12 @@ function describeRequest(method, urlPath = "") {
   if (p.startsWith("/trial/settings")) {
     if (m === "DELETE") return { area: "Settings", action: "Reset workspace settings" };
     return { area: "Settings", action: "Updated workspace settings" };
+  }
+  if (p.startsWith("/trial/documents")) {
+    if (p.endsWith("/restore")) return { area: "Documents", action: "Restored document version" };
+    if (m === "DELETE") return { area: "Documents", action: "Deleted document version" };
+    if (p.includes("/versions")) return { area: "Documents", action: "Uploaded new document version" };
+    return { area: "Documents", action: "Uploaded document" };
   }
   if (p.startsWith("/generate-answer") || p.startsWith("/chat")) {
     return { area: "Sage AI", action: "Asked Sage AI" };

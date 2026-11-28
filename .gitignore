@@ -5,6 +5,8 @@ juno-backend/data/trial-tenants.json
 juno-backend/data/trial-features.json
 juno-backend/data/trial-features.json.tmp
 juno-backend/data/trial-tenants.json.tmp
+# Per-tenant uploaded document versions
+juno-backend/data/doc-versions/
 # Shared Grant Pursuit Brief AI cache (global disk)
 juno-backend/data/grant-briefs/
 

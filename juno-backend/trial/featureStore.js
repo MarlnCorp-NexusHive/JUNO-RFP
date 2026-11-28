@@ -23,6 +23,7 @@ export const FEATURE_KEYS = [
   "awardManagement",
   "projectWorkspace",
   "grantPipeline",
+  "documentVersions",
   "settings",
   "activity",
 ];
@@ -58,6 +59,7 @@ const EMPTY_BY_KEY = {
   projectWorkspace: { projects: [], tasks: [], updates: [], freshReset: true },
   settings: { cfg: null, log: [] },
   grantPipeline: { items: [] },
+  documentVersions: { documents: [] },
   activity: { items: [] },
   dashboard: {
     docInsights: {},

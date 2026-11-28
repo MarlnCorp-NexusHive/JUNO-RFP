@@ -56,6 +56,7 @@ import {
   GRANARY_INPUT,
   GRANARY_PANEL,
 } from "../../../styles/granarySurfaces.js";
+import ProjectDocumentsTab from "./ProjectDocumentsTab.jsx";
 
 /* ───────── Session helpers (same detection as AwardManagementPage) ───────── */
 
@@ -2690,6 +2691,7 @@ export default function ProjectWorkspacePage() {
                   ["work", tx("tabs.scope", "Scope & Tasks")],
                   ["budget", tx("tabs.budget", "Budget")],
                   ["resources", tx("tabs.resources", "Resources")],
+                  ["documents", tx("tabs.documents", "Documents")],
                   ["status", tx("tabs.status", "Status")],
                 ].map(([key, label]) => (
                   <button
@@ -2851,6 +2853,10 @@ export default function ProjectWorkspacePage() {
                   people={personFor}
                   demoMode={demoMode}
                 />
+              ) : null}
+
+              {tab === "documents" ? (
+                <ProjectDocumentsTab project={project} demoMode={demoMode} />
               ) : null}
 
               {tab === "status" ? (
