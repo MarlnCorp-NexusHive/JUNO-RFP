@@ -417,7 +417,7 @@ export function createTrialTenant({
     passwordSalt: salt,
     passwordHash: hash,
     role: "Proposal Manager",
-    team: "Proposal Team",
+    team: "Project Team",
     emailVerified: true,
     createdAt: now.toISOString(),
   };
@@ -601,7 +601,7 @@ export function ensurePermanentWalkthroughAccount() {
       passwordSalt: salt,
       passwordHash: hash,
       role: "Proposal Manager",
-      team: "Proposal Team",
+      team: "Project Team",
       emailVerified: true,
       createdAt: nowIso,
       walkthrough: true,
@@ -617,7 +617,7 @@ export function ensurePermanentWalkthroughAccount() {
     user.emailVerified = true;
     user.walkthrough = true;
     if (!user.role) user.role = "Proposal Manager";
-    if (!user.team) user.team = "Proposal Team";
+    if (!user.team) user.team = "Project Team";
   }
 
   if (!db.usage) db.usage = {};
@@ -769,7 +769,7 @@ export function registerTrialSignup({
     passwordSalt: salt,
     passwordHash: hash,
     role: "Proposal Manager",
-    team: "Proposal Team",
+    team: "Project Team",
     emailVerified: false,
     privacyConsent: {
       accepted: true,

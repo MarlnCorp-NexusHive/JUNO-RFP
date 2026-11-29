@@ -796,7 +796,7 @@ export default function MarketingHeadTeamManagement() {
         <header
           className={`flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 ${isRTLMode ? 'flex-row-reverse' : ''}`}
           data-tour="1"
-          data-tour-title-en={isProposalManagerTeam ? "Proposal Team Overview" : "Team Management Overview"}
+          data-tour-title-en={isProposalManagerTeam ? "Project Team Overview" : "Team Management Overview"}
           data-tour-title-ar={isProposalManagerTeam ? "نظرة عامة على فريق العرض" : "نظرة عامة على إدارة الفريق"}
           data-tour-content-en={isProposalManagerTeam ? "Add team members, export roster, and manage proposal roles and assignments." : "Add members, export reports, and manage team operations."}
           data-tour-content-ar={isProposalManagerTeam ? "أضف أعضاء الفريق، صدّر القائمة، وأدر أدوار ومهام العرض." : "أضف الأعضاء، صدّر التقارير، وأدر عمليات الفريق."}
@@ -858,7 +858,7 @@ export default function MarketingHeadTeamManagement() {
         {/* Performance Metrics Overview */}
         <div className="mb-8">
   <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">
-    {isProposalManagerTeam ? pmText('Proposal Team Metrics', 'مؤشرات فريق إعداد العروض') : t('team.sections.teamStructure.performanceOverview')}
+    {isProposalManagerTeam ? pmText('Project Team Metrics', 'مؤشرات فريق إعداد العروض') : t('team.sections.teamStructure.performanceOverview')}
   </h2>
   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
     {(isTrialPm
@@ -889,7 +889,7 @@ export default function MarketingHeadTeamManagement() {
             <section
               className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6"
               data-tour="3"
-              data-tour-title-en={isProposalManagerTeam ? "Proposal Team Structure & Hierarchy" : "Team Structure & Hierarchy"}
+              data-tour-title-en={isProposalManagerTeam ? "Project Team Structure & Hierarchy" : "Team Structure & Hierarchy"}
               data-tour-title-ar={isProposalManagerTeam ? "هيكل فريق العرض والتسلسل الهرمي" : "هيكل الفريق والتسلسل الهرمي"}
               data-tour-content-en={isProposalManagerTeam ? "View proposal roles and reporting lines. AI suggests workload balance." : "View roles and reporting lines with AI workload suggestions."}
               data-tour-content-ar={isProposalManagerTeam ? "اعرض أدوار العرض وخطوط التقارير. الذكاء الاصطناعي يقترح توازن الأحمال." : "اعرض الأدوار وخطوط التقارير مع اقتراحات عبء العمل بالذكاء الاصطناعي."}
@@ -900,7 +900,7 @@ export default function MarketingHeadTeamManagement() {
                   <FiUsers className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                 </div>
                 <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-                  {isProposalManagerTeam ? pmText('Proposal Team Structure', 'هيكل فريق إعداد العروض') : t('team.sections.teamStructure.title')}
+                  {isProposalManagerTeam ? pmText('Project Team Structure', 'هيكل فريق إعداد العروض') : t('team.sections.teamStructure.title')}
                 </h2>
                 {!isTrialPm && (
                 <span className="ml-2 text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded animate-pulse">
@@ -1479,7 +1479,7 @@ export default function MarketingHeadTeamManagement() {
             <section
               className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6"
               data-tour="5"
-              data-tour-title-en={isProposalManagerTeam ? "Proposal Team Performance" : "Performance Dashboard"}
+              data-tour-title-en={isProposalManagerTeam ? "Project Team Performance" : "Performance Dashboard"}
               data-tour-title-ar={isProposalManagerTeam ? "أداء فريق العرض" : "لوحة الأداء"}
               data-tour-content-en={isProposalManagerTeam ? "Section contributions, review counts, and proposal score." : "KPIs, leaderboard, and burnout predictions."}
               data-tour-content-ar={isProposalManagerTeam ? "مساهمات الأقسام، عدد المراجعات، ودرجة العرض." : "مؤشرات الأداء، لوحة الصدارة، وتنبؤات الإرهاق."}
@@ -1560,7 +1560,7 @@ export default function MarketingHeadTeamManagement() {
             <section
               className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6"
               data-tour="7"
-              data-tour-title-en={isProposalManagerTeam ? "Proposal Team Updates" : "Communication Center"}
+              data-tour-title-en={isProposalManagerTeam ? "Project Team Updates" : "Communication Center"}
               data-tour-title-ar={isProposalManagerTeam ? "تحديثات فريق العرض" : "مركز الاتصال"}
               data-tour-content-en={isProposalManagerTeam ? "Deadlines, compliance reminders, and proposal SOPs." : "Announcements, reminders, and SOP briefs."}
               data-tour-content-ar={isProposalManagerTeam ? "المواعيد النهائية، تذكيرات الامتثال، وإجراءات العرض." : "الإعلانات والتذكيرات والموجزات."}

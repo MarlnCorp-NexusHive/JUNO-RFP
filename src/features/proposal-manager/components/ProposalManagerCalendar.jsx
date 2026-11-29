@@ -35,6 +35,7 @@ import { subscribePursuit } from "../services/grantPursuitStore.js";
 import { WORKSPACE_DOCS_CHANGED_EVENT } from "../services/proposalManagerStorage.js";
 import { isTrialUserSession } from "../../rfp-collaboration/useTrialCollabT.js";
 import { parseLocalStorageJson } from "../../../utils/safeStorage.js";
+import { isProjectTeamName } from "../../../utils/projectTeam.js";
 import {
   getDemoProjects,
   getDemoTasks,
@@ -76,7 +77,7 @@ function isDemoProposalManagerSession() {
   return (
     username === "proposal_manager" ||
     role === "proposal manager" ||
-    team === "proposal team"
+    isProjectTeamName(team)
   );
 }
 

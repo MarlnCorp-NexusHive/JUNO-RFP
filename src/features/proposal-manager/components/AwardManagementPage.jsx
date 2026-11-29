@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FiAlertTriangle, FiCheckCircle, FiEdit2, FiPlus, FiX } from "react-icons/fi";
 import { parseLocalStorageJson } from "../../../utils/safeStorage.js";
+import { isProjectTeamName } from "../../../utils/projectTeam.js";
 import { getTrialSession } from "../../../services/trialAuthSession.js";
 import { isTrialUserSession } from "../../rfp-collaboration/useTrialCollabT.js";
 import {
@@ -43,7 +44,7 @@ function isDemoProposalManagerSession() {
   return (
     username === "proposal_manager" ||
     role === "proposal manager" ||
-    team === "proposal team"
+    isProjectTeamName(team)
   );
 }
 

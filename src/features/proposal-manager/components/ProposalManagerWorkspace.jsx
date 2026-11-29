@@ -23,6 +23,7 @@ import {
 } from "../services/proposalManagerStorage";
 import { isTrialUserSession } from "../../rfp-collaboration/useTrialCollabT.js";
 import { parseLocalStorageJson } from "../../../utils/safeStorage.js";
+import { isProjectTeamName } from "../../../utils/projectTeam.js";
 import { extractFromFile, extractFromText } from "../services/extractFromDocument";
 import { RFP_DOCUMENT_TYPES, DOCUMENT_TYPE_TO_TAGS } from "../data/documentTypes";
 import {
@@ -76,7 +77,7 @@ function isDemoProposalManagerSession() {
   return (
     username === "proposal_manager" ||
     role === "proposal manager" ||
-    team === "proposal team"
+    isProjectTeamName(team)
   );
 }
 

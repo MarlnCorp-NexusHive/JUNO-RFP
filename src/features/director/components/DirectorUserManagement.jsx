@@ -58,7 +58,7 @@ export default function DirectorUserManagement() {
     if (!isPM || !isArabic) return value;
     const map = {
       "Loading...": "جارٍ التحميل...",
-      "Proposal Team Access": "صلاحيات فريق العروض",
+      "Project Team Access": "صلاحيات فريق العروض",
       "Roles, permissions, and access for proposal and capture team.": "الأدوار والصلاحيات والوصول لفريق العروض والالتقاط.",
       "Total Users": "إجمالي المستخدمين",
       Active: "نشط",
@@ -568,7 +568,7 @@ export default function DirectorUserManagement() {
             <div>
               <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
                 <FiUsers className="w-7 h-7 text-blue-600 dark:text-blue-400" />
-                {isPM ? pmText("Proposal Team Access") : t('userManagement.title')}
+                {isPM ? pmText("Project Team Access") : t('userManagement.title')}
               </h1>
               <p className="text-gray-600 dark:text-gray-300 mt-2">
                 {isPM ? pmText("Roles, permissions, and access for proposal and capture team.") : t('userManagement.subtitle')}

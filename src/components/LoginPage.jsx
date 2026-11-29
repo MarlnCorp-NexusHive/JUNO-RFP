@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { localStorageService } from "../services/localStorageService";
+import { isProjectTeamName } from "../utils/projectTeam.js";
 import { preloadDemoUsers } from "../data/preloadDemoUsers";
 import API, {
   confirmTrialEmail,
@@ -44,7 +45,7 @@ const dashboardRoute = (user) => {
   if (user.team === "Transport Team" && user.role === "Head") return "/rbac/transport-head";
   if (user.team === "Procurement Team" && user.role === "Manager") return "/rbac/marketing-head";
   if (user.team === "Sales Enablement Team" && user.role === "Manager") return "/rbac/marketing-head";
-  if (user.team === "Proposal Team" && user.role === "Proposal Manager") {
+  if (isProjectTeamName(user.team) && user.role === "Proposal Manager") {
     return proposalManagerLandingPath();
   }
   if (

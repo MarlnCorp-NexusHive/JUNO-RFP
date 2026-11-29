@@ -71,7 +71,7 @@ export default function DirectorMeetingsCalendar() {
       "Capture Manager, Proposal Manager, Writers": "مدير الالتقاط، مدير العروض، والكتاب",
       "Proposal Manager, Technical Lead, Pricing": "مدير العروض، القائد التقني، والتسعير",
       "Proposal Manager, Compliance, Graphics": "مدير العروض، الامتثال، والرسومات",
-      "Full proposal team": "الفريق الكامل للعروض",
+      "Full project team": "الفريق الكامل للعروض",
       "Conference Room A": "غرفة الاجتماعات أ",
       "Project Center": "مركز المشاريع",
       "Main Conference": "المؤتمر الرئيسي",
@@ -91,7 +91,7 @@ export default function DirectorMeetingsCalendar() {
     { id: 1, date: "2026-09-15", time: "10:00", duration: "2h", title: "Water Wastewater RFP – Kickoff", participants: "Capture Manager, Proposal Manager, Writers", statusKey: "status.scheduled", agenda: "RFP review, assignments, schedule", location: "Conference Room A", type: "kickoff", priority: "high", attendees: 8 },
     { id: 2, date: "2026-09-17", time: "14:00", duration: "1.5h", title: "Landscape Maintenance – Color Team Review", participants: "Proposal Manager, Technical Lead, Pricing", statusKey: "status.scheduled", agenda: "Draft review, compliance check", location: "Project Center", type: "review", priority: "medium", attendees: 5 },
     { id: 3, date: "2026-09-20", time: "09:30", duration: "1h", title: "Airport Restaurant – Red Team", participants: "Proposal Manager, Compliance, Graphics", statusKey: "status.completed", agenda: "Final review before submission", location: "Main Conference", type: "red-team", priority: "high", attendees: 6 },
-    { id: 4, date: "2026-09-22", time: "11:00", duration: "3h", title: "Submission Deadline – Balsitis Playground", participants: "Full proposal team", statusKey: "status.scheduled", agenda: "Final packaging, upload, sign-off", location: "War Room", type: "deadline", priority: "high", attendees: 12 },
+    { id: 4, date: "2026-09-22", time: "11:00", duration: "3h", title: "Submission Deadline – Balsitis Playground", participants: "Full project team", statusKey: "status.scheduled", agenda: "Final packaging, upload, sign-off", location: "War Room", type: "deadline", priority: "high", attendees: 12 },
   ];
 
   // Meetings data using translation keys

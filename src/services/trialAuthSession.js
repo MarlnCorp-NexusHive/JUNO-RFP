@@ -4,6 +4,8 @@
  * Trial mode: session present → keys scoped by tenantId; API calls send Bearer token.
  */
 
+import { PROJECT_TEAM_NAME } from "../utils/projectTeam.js";
+
 const SESSION_KEY = "juno_trial_session";
 
 export function getTrialSession() {
@@ -98,7 +100,7 @@ export function trialUserToRbacUser(loginPayload) {
     name: user.name,
     email: user.email,
     collabEmail: user.email,
-    team: user.team || "Proposal Team",
+    team: user.team || PROJECT_TEAM_NAME,
     role: user.role || "Proposal Manager",
     tenantId: tenant.id,
     tenantName: tenant.name,

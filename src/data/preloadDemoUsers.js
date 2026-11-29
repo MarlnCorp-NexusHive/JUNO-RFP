@@ -40,8 +40,8 @@ function getCanonicalDemoUsers() {
     { id: 21, username: "procurement_manager", password: "Procurement@2026", displayName: "Procurement Manager", team: "Procurement Team", role: "Manager", createdAt: Date.now() },
     // Sales Enablement Team
     { id: 22, username: "sales_enablement_manager", password: "Salesenablement@2026", displayName: "Sales Enablement Manager", team: "Sales Enablement Team", role: "Manager", createdAt: Date.now() },
-    // Proposal Team
-    { id: 23, username: "proposal_manager", password: "Proposal_manager@2026", displayName: "Proposal Manager", team: "Proposal Team", role: "Proposal Manager", createdAt: Date.now() },
+    // Project Team
+    { id: 23, username: "proposal_manager", password: "Proposal_manager@2026", displayName: "Proposal Manager", team: "Project Team", role: "Proposal Manager", createdAt: Date.now() },
     // RFP Collaboration — team members (main login; collab* fields sync /rfp-collab API)
     { id: 24, username: "aiyana_yazzie", password: "aud123", displayName: "Aiyana Yazzie", team: "RFP Collaboration", role: "Team Member", collabEmail: "aiyana@juno", collabPassword: "aud123", createdAt: Date.now() },
     { id: 25, username: "chayton_bitsui", password: "aud123", displayName: "Chayton Bitsui", team: "RFP Collaboration", role: "Team Member", collabEmail: "chayton@juno", collabPassword: "aud123", createdAt: Date.now() },

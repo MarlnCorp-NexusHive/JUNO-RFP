@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FiArrowRight, FiPlus, FiTrash2 } from "react-icons/fi";
 import { parseLocalStorageJson } from "../../../utils/safeStorage.js";
+import { isProjectTeamName } from "../../../utils/projectTeam.js";
 import { getTrialSession } from "../../../services/trialAuthSession.js";
 import { isTrialUserSession } from "../../rfp-collaboration/useTrialCollabT.js";
 import { DEMO_PW_PEOPLE } from "../data/projectWorkspaceDemoData.js";
@@ -37,7 +38,7 @@ function isDemoProposalManagerSession() {
   return (
     username === "proposal_manager" ||
     role === "proposal manager" ||
-    team === "proposal team"
+    isProjectTeamName(team)
   );
 }
 

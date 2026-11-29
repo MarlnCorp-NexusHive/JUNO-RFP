@@ -6,6 +6,7 @@ import {
 } from "./proposalManagerCalendarMockData.js";
 import { getTrialSession } from "../../../services/trialAuthSession.js";
 import { parseLocalStorageJson } from "../../../utils/safeStorage.js";
+import { isProjectTeamName } from "../../../utils/projectTeam.js";
 import { hydrateShortlistFromServer, listShortlist, shortlistEventId, SHORTLIST_SOURCE_LABELS } from "./shortlistStore.js";
 import { assignmentEventId, hydrateTeamFromServer, listAssignments } from "./teamStore.js";
 import { listSourceDocDeadlines } from "./sourceDocsDeadlineService.js";
@@ -38,7 +39,7 @@ function isDemoProposalManagerSession() {
   return (
     username === "proposal_manager" ||
     role === "proposal manager" ||
-    team === "proposal team"
+    isProjectTeamName(team)
   );
 }
 

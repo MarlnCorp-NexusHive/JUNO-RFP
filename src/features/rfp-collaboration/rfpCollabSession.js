@@ -1,9 +1,9 @@
 import { rfpCollab } from "../../services/rfpCollabApi.js";
 import { getTrialSession } from "../../services/trialAuthSession.js";
+import { isProjectTeamName } from "../../utils/projectTeam.js";
 
 const KEY = "juno_rfp_collab_session";
 
-const PM_TEAM = "Proposal Team";
 const PM_ROLE = "Proposal Manager";
 
 const RFP_COLLAB_TEAM = "RFP Collaboration";
@@ -46,7 +46,7 @@ function withSignedUpIdentity(user) {
   if (!name) return user;
   const isPm =
     user.role === "proposal_manager" &&
-    (rbac?.team === PM_TEAM && rbac?.role === PM_ROLE);
+    (isProjectTeamName(rbac?.team) && rbac?.role === PM_ROLE);
   const isTeamMember =
     user.role === "auditor" &&
     (rbac?.team === RFP_COLLAB_TEAM && isRfpTeamMemberRole(rbac?.role));
@@ -109,7 +109,7 @@ export async function ensureRbacAuditorCollabSession() {
 export function isMainAppProposalManager() {
   try {
     const u = readRbacUser();
-    return u?.team === PM_TEAM && u?.role === PM_ROLE;
+    return isProjectTeamName(u?.team) && u?.role === PM_ROLE;
   } catch {
     return false;
   }

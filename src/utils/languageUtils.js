@@ -1,4 +1,5 @@
 import { isRTL } from './rtl.js';
+import { isProjectTeamName } from './projectTeam.js';
 
 /**
  * Master switch for Proposal Manager demo Arabic support.
@@ -31,7 +32,7 @@ function isProposalManagerUser(user = readCurrentUser()) {
   return (
     username === 'proposal_manager' ||
     role === 'proposal manager' ||
-    team === 'proposal team' ||
+    isProjectTeamName(team) ||
     Boolean(user.isTrialUser)
   );
 }
