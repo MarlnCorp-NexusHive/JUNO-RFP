@@ -353,12 +353,20 @@ function LoginPageContent() {
       const data = await forgotTrialPassword(email);
       setInfo(
         data.emailSent
-          ? "If an account exists for that email, a reset link has been sent."
-          : data.message || "If an account exists for that email, a reset link has been sent.",
+          ? isRTL
+            ? "إذا كان هناك حساب مرتبط بهذا البريد الإلكتروني، فقد تم إرسال رابط إعادة التعيين."
+            : "If an account exists for that email, a reset link has been sent."
+          : data.message ||
+              (isRTL
+                ? "إذا كان هناك حساب مرتبط بهذا البريد الإلكتروني، فقد تم إرسال رابط إعادة التعيين."
+                : "If an account exists for that email, a reset link has been sent."),
       );
       if (data.resetUrl) setDevResetUrl(data.resetUrl);
     } catch (err) {
-      setError(err?.response?.data?.error || "Could not send reset email.");
+      setError(
+        err?.response?.data?.error ||
+          (isRTL ? "تعذر إرسال بريد إعادة تعيين كلمة المرور." : "Could not send reset email."),
+      );
     } finally {
       setIsLoading(false);
     }
@@ -369,27 +377,42 @@ function LoginPageContent() {
     setError("");
     setInfo("");
     if (resetPassword.length < 8) {
-      setError("Password must be at least 8 characters.");
+      setError(
+        isRTL
+          ? "يجب أن تكون كلمة المرور 8 أحرف على الأقل."
+          : "Password must be at least 8 characters.",
+      );
       return;
     }
     if (resetPassword !== resetConfirm) {
-      setError("Passwords do not match.");
+      setError(isRTL ? "كلمتا المرور غير متطابقتين." : "Passwords do not match.");
       return;
     }
     if (!resetToken) {
-      setError("Reset token is missing. Request a new link.");
+      setError(
+        isRTL
+          ? "رمز إعادة التعيين مفقود. اطلب رابطاً جديداً."
+          : "Reset token is missing. Request a new link.",
+      );
       return;
     }
     setIsLoading(true);
     try {
       await resetTrialPassword({ token: resetToken, newPassword: resetPassword });
-      setInfo("Password updated. You can sign in now.");
+      setInfo(
+        isRTL
+          ? "تم تحديث كلمة المرور. يمكنك تسجيل الدخول الآن."
+          : "Password updated. You can sign in now.",
+      );
       setMode("login");
       setResetPassword("");
       setResetConfirm("");
       setResetToken("");
     } catch (err) {
-      setError(err?.response?.data?.error || "Could not reset password.");
+      setError(
+        err?.response?.data?.error ||
+          (isRTL ? "تعذر إعادة تعيين كلمة المرور." : "Could not reset password."),
+      );
     } finally {
       setIsLoading(false);
     }
@@ -410,7 +433,11 @@ function LoginPageContent() {
       return;
     }
     if (!privacyAccepted) {
-      setError("Please accept the Privacy Policy to create your account.");
+      setError(
+        isRTL
+          ? "يرجى الموافقة على سياسة الخصوصية لإنشاء حسابك."
+          : "Please accept the Privacy Policy to create your account.",
+      );
       return;
     }
 
@@ -544,8 +571,24 @@ function LoginPageContent() {
             type="button"
             onClick={handleThemeToggle}
             className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition ${iconBtn}`}
-            title={darkTheme ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            aria-label={darkTheme ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            title={
+              darkTheme
+                ? isRTL
+                  ? "التبديل إلى الوضع الفاتح"
+                  : "Switch to Light Mode"
+                : isRTL
+                  ? "التبديل إلى الوضع الداكن"
+                  : "Switch to Dark Mode"
+            }
+            aria-label={
+              darkTheme
+                ? isRTL
+                  ? "التبديل إلى الوضع الفاتح"
+                  : "Switch to Light Mode"
+                : isRTL
+                  ? "التبديل إلى الوضع الداكن"
+                  : "Switch to Dark Mode"
+            }
           >
             {darkTheme ? (
               <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
@@ -699,7 +742,9 @@ function LoginPageContent() {
                       : "border border-emerald-200/80 bg-emerald-50/90 text-emerald-800"
                   }`}
                 >
-                  Demo credentials reloaded. Try logging in again.
+                  {isRTL
+                    ? "تم إعادة تحميل بيانات الدخول التجريبية. حاول تسجيل الدخول مرة أخرى."
+                    : "Demo credentials reloaded. Try logging in again."}
                 </div>
               )}
 
@@ -708,15 +753,31 @@ function LoginPageContent() {
               </button>
 
               <p className={`text-center text-[12px] leading-relaxed ${muted}`}>
-                By signing in, you agree to our{" "}
-                <Link to="/privacy-policy" className={linkClass}>
-                  Privacy Policy
-                </Link>{" "}
-                and{" "}
-                <Link to="/cookie-policy" className={linkClass}>
-                  Cookie Policy
-                </Link>
-                . Sessions are protected to one active tab.
+                {isRTL ? (
+                  <>
+                    بتسجيل الدخول، فإنك توافق على{" "}
+                    <Link to="/privacy-policy" className={linkClass}>
+                      سياسة الخصوصية
+                    </Link>{" "}
+                    و{" "}
+                    <Link to="/cookie-policy" className={linkClass}>
+                      سياسة ملفات تعريف الارتباط
+                    </Link>
+                    . الجلسات محمية لعلامة تبويب نشطة واحدة.
+                  </>
+                ) : (
+                  <>
+                    By signing in, you agree to our{" "}
+                    <Link to="/privacy-policy" className={linkClass}>
+                      Privacy Policy
+                    </Link>{" "}
+                    and{" "}
+                    <Link to="/cookie-policy" className={linkClass}>
+                      Cookie Policy
+                    </Link>
+                    . Sessions are protected to one active tab.
+                  </>
+                )}
               </p>
             </form>
 
@@ -740,7 +801,7 @@ function LoginPageContent() {
               onClick={handleReloadDemoUsers}
               className={`mx-auto mt-5 block text-[11px] font-medium tracking-[0.08em] uppercase opacity-70 transition hover:opacity-100 hover:underline ${muted}`}
             >
-              Reload demo credentials
+              {isRTL ? "إعادة تحميل بيانات الدخول التجريبية" : "Reload demo credentials"}
             </button>
             )}
           </>
@@ -748,16 +809,20 @@ function LoginPageContent() {
 
         {mode === "forgot" && (
           <>
-            <p className={`text-[13px] font-medium tracking-[0.18em] uppercase ${accent}`}>Password reset</p>
+            <p className={`text-[13px] font-medium tracking-[0.18em] uppercase ${accent}`}>
+              {isRTL ? "إعادة تعيين كلمة المرور" : "Password reset"}
+            </p>
             <h1 className={`mt-3 font-loginDisplay text-[2.15rem] font-semibold leading-[1.18] ${ink}`}>
-              Forgot your password?
+              {isRTL ? "نسيت كلمة المرور؟" : "Forgot your password?"}
             </h1>
             <p className={`mt-3 text-[15px] leading-relaxed ${muted}`}>
-              Enter your work email and we will send a secure reset link (expires in 1 hour).
+              {isRTL
+                ? "أدخل بريدك الإلكتروني المهني وسنرسل لك رابط إعادة تعيين آمن (صالح لمدة ساعة واحدة)."
+                : "Enter your work email and we will send a secure reset link (expires in 1 hour)."}
             </p>
             <form onSubmit={handleForgot} className="mt-9 space-y-5">
               <div>
-                <label className={labelClass}>Email</label>
+                <label className={labelClass}>{isRTL ? "البريد الإلكتروني" : "Email"}</label>
                 <input
                   type="email"
                   className={inputClass}
@@ -781,16 +846,22 @@ function LoginPageContent() {
               )}
               {devResetUrl && (
                 <a href={devResetUrl} className={`block text-center text-sm font-semibold ${linkClass}`}>
-                  Open reset link (dev)
+                  {isRTL ? "فتح رابط إعادة التعيين (تطوير)" : "Open reset link (dev)"}
                 </a>
               )}
               <button type="submit" disabled={isLoading} className={ctaClass}>
-                {isLoading ? "Sending…" : "Send reset link"}
+                {isLoading
+                  ? isRTL
+                    ? "جاري الإرسال…"
+                    : "Sending…"
+                  : isRTL
+                    ? "إرسال رابط إعادة التعيين"
+                    : "Send reset link"}
               </button>
             </form>
             <p className={`mt-9 text-center text-[14px] ${muted}`}>
               <button type="button" className={linkClass} onClick={() => setMode("login")}>
-                Back to Sign In
+                {t("auth.login.backToSignIn")}
               </button>
             </p>
           </>
@@ -798,13 +869,15 @@ function LoginPageContent() {
 
         {mode === "reset" && (
           <>
-            <p className={`text-[13px] font-medium tracking-[0.18em] uppercase ${accent}`}>New password</p>
+            <p className={`text-[13px] font-medium tracking-[0.18em] uppercase ${accent}`}>
+              {isRTL ? "كلمة مرور جديدة" : "New password"}
+            </p>
             <h1 className={`mt-3 font-loginDisplay text-[2.15rem] font-semibold leading-[1.18] ${ink}`}>
-              Choose a new password
+              {isRTL ? "اختر كلمة مرور جديدة" : "Choose a new password"}
             </h1>
             <form onSubmit={handleReset} className="mt-9 space-y-5">
               <div>
-                <label className={labelClass}>New password</label>
+                <label className={labelClass}>{isRTL ? "كلمة المرور الجديدة" : "New password"}</label>
                 <input
                   type="password"
                   className={inputClass}
@@ -817,7 +890,7 @@ function LoginPageContent() {
                 />
               </div>
               <div>
-                <label className={labelClass}>Confirm password</label>
+                <label className={labelClass}>{isRTL ? "تأكيد كلمة المرور" : "Confirm password"}</label>
                 <input
                   type="password"
                   className={inputClass}
@@ -840,7 +913,13 @@ function LoginPageContent() {
                 </div>
               )}
               <button type="submit" disabled={isLoading} className={ctaClass}>
-                {isLoading ? "Updating…" : "Update password"}
+                {isLoading
+                  ? isRTL
+                    ? "جاري التحديث…"
+                    : "Updating…"
+                  : isRTL
+                    ? "تحديث كلمة المرور"
+                    : "Update password"}
               </button>
             </form>
           </>
@@ -998,15 +1077,31 @@ function LoginPageContent() {
                   className="mt-1 h-4 w-4 rounded border-slate-300 accent-[#243F5B]"
                 />
                 <span>
-                  I agree to the{" "}
-                  <Link to="/privacy-policy" className={linkClass}>
-                    Privacy Policy
-                  </Link>{" "}
-                  and{" "}
-                  <Link to="/cookie-policy" className={linkClass}>
-                    Cookie Policy
-                  </Link>
-                  , and understand uploaded documents are processed securely via AI and not used to train public models.
+                  {isRTL ? (
+                    <>
+                      أوافق على{" "}
+                      <Link to="/privacy-policy" className={linkClass}>
+                        سياسة الخصوصية
+                      </Link>{" "}
+                      و{" "}
+                      <Link to="/cookie-policy" className={linkClass}>
+                        سياسة ملفات تعريف الارتباط
+                      </Link>
+                      ، وأتفهم أن المستندات المرفوعة تُعالج بأمان عبر الذكاء الاصطناعي ولا تُستخدم لتدريب النماذج العامة.
+                    </>
+                  ) : (
+                    <>
+                      I agree to the{" "}
+                      <Link to="/privacy-policy" className={linkClass}>
+                        Privacy Policy
+                      </Link>{" "}
+                      and{" "}
+                      <Link to="/cookie-policy" className={linkClass}>
+                        Cookie Policy
+                      </Link>
+                      , and understand uploaded documents are processed securely via AI and not used to train public models.
+                    </>
+                  )}
                 </span>
               </label>
 
