@@ -10,6 +10,7 @@
 [build.environment]
   NODE_VERSION = "20"
   NPM_FLAGS = "--legacy-peer-deps"
+  VITE_ENABLE_DEMO_USERS = "true"
 
 # SPA fallbacks (do not catch marketing /, /workspace, or static assets)
 [[redirects]]
