@@ -104,14 +104,27 @@ app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
 /* ================= CORE MIDDLEWARE ================= */
-const ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || "")
+const DEFAULT_PROD_ORIGINS = [
+  "https://junorfp.com",
+  "https://www.junorfp.com",
+  "https://marlncorp-nexushive.github.io",
+];
+
+const ENV_ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || "")
   .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
 
-if (IS_PROD && !ALLOWED_ORIGINS.length) {
-  logger.error("production_cors_misconfigured", {
-    msg: "ALLOWED_ORIGINS is empty in production. Browser cross-origin calls will be rejected until you set it.",
+const ALLOWED_ORIGINS = ENV_ALLOWED_ORIGINS.length
+  ? ENV_ALLOWED_ORIGINS
+  : IS_PROD
+    ? DEFAULT_PROD_ORIGINS
+    : [];
+
+if (IS_PROD && !ENV_ALLOWED_ORIGINS.length) {
+  logger.warn("production_cors_using_defaults", {
+    msg: "ALLOWED_ORIGINS env var is empty; using built-in first-party production origins.",
+    origins: ALLOWED_ORIGINS,
   });
 }
 
