@@ -689,3 +689,28 @@ body.dark .backdrop-blur-lg {
   box-shadow: 0 0 0 1000px #f4f7fb inset !important;
   transition: background-color 99999s ease-in-out 0s;
 }
+
+/* FullCalendar toolbar chevrons: avoid missing fcicons font glyph boxes in production */
+.fc .fc-icon {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+}
+.fc .fc-icon-chevron-left::before {
+  content: "\2039" !important;
+  font-size: 1.35em;
+  line-height: 0.85;
+}
+.fc .fc-icon-chevron-right::before {
+  content: "\203A" !important;
+  font-size: 1.35em;
+  line-height: 0.85;
+}
+.fc .fc-icon-chevrons-left::before {
+  content: "\00AB" !important;
+}
+.fc .fc-icon-chevrons-right::before {
+  content: "\00BB" !important;
+}
+
