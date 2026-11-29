@@ -6,5 +6,7 @@ export default defineConfig({
   test: {
     environment: "node",
     globals: true,
+    // Frontend unit tests only. Backend tests use node:test and run in the backend CI job.
+    include: ["src/**/*.{test,spec}.{js,jsx,ts,tsx}"],
   },
 });
