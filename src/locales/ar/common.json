@@ -233,7 +233,8 @@
     "topology": "الطوبولوجيا",
     "grants": "RFP/الحوافز",
     "awardManagement": "إدارة الجوائز",
-    "projectWorkspace": "مساحة المشاريع"
+    "projectWorkspace": "مساحة المشاريع",
+    "grantPipeline": "مسار المنح"
   },
   "proposalManagerNav": {
     "home": "الرئيسية",
@@ -287,6 +288,114 @@
       "table": "جدول",
       "calendar": "تقويم",
       "gantt": "غانت"
+    },
+    "createTitle": "إنشاء مشروع",
+    "close": "إغلاق",
+    "fieldName": "اسم المشروع",
+    "fieldFunder": "الجهة الممولة",
+    "fieldKind": "النوع",
+    "kindAward": "منحة",
+    "kindProposal": "مقترح",
+    "fieldBudget": "ميزانية الإعداد (دولار)",
+    "fieldAmount": "قيمة المنحة (دولار)",
+    "fieldStart": "تاريخ البدء",
+    "fieldEnd": "تاريخ الانتهاء",
+    "cancel": "إلغاء",
+    "create": "إنشاء",
+    "newTask": "مهمة جديدة",
+    "editTask": "تعديل المهمة",
+    "colTitle": "العنوان",
+    "colStatus": "الحالة",
+    "colPriority": "الأولوية",
+    "colOwner": "المسؤول",
+    "unassigned": "غير معيّن",
+    "ownerPlaceholder": "الاسم",
+    "colStart": "البدء",
+    "colDue": "الاستحقاق",
+    "colEst": "ساعات مقدّرة",
+    "fieldClause": "البند",
+    "fieldBudgetLine": "بند الميزانية",
+    "fieldMilestone": "مرحلة رئيسية",
+    "fieldDeps": "يعتمد على",
+    "remove": "إزالة",
+    "addDependency": "إضافة اعتمادية…",
+    "fieldSubtasks": "المهام الفرعية",
+    "addSubtask": "إضافة مهمة فرعية",
+    "fieldComments": "التعليقات",
+    "addComment": "إضافة تعليق",
+    "delete": "حذف",
+    "save": "حفظ",
+    "addTask": "إضافة مهمة",
+    "details": "التفاصيل",
+    "noTasks": "لا توجد مهام بعد.",
+    "prevMonth": "الشهر السابق",
+    "today": "اليوم",
+    "nextMonth": "الشهر التالي",
+    "moreCount": "+{{count}} المزيد",
+    "ganttEmpty": "أضف مهاماً بتواريخ بدء واستحقاق لعرض الجدول الزمني.",
+    "baseline": "الخط الأساسي",
+    "charter": "ميثاق المشروع",
+    "fieldBudgetShort": "ميزانية الإعداد",
+    "fieldAmountShort": "قيمة المنحة",
+    "period": "الفترة",
+    "projectManager": "مدير المشروع",
+    "pulse": "نبض المشروع",
+    "legendTime": "الوقت",
+    "legendSpent": "المصروف",
+    "legendDone": "المُنجز",
+    "latestUpdate": "آخر تحديث للحالة",
+    "noUpdates": "لا توجد تحديثات للحالة بعد.",
+    "taskCounts": "المهام",
+    "overdueCount": "{{count}} متأخرة",
+    "upNext": "التالي",
+    "budgetTotal": "الإجمالي",
+    "budgetSpent": "المصروف",
+    "budgetRemaining": "المتبقي",
+    "burnWarn": "الإنفاق يتجاوز الوقت المنقضي.",
+    "editSpent": "المصروف (%)",
+    "editDone": "المُنجز (%)",
+    "taskEstimates": "تقديرات المهام",
+    "hoursTotal": "{{count}} ساعة",
+    "postUpdate": "نشر تحديث للحالة",
+    "ragLabel": "الحالة",
+    "updatePlaceholder": "ما الذي تغيّر منذ آخر تحديث؟",
+    "post": "نشر التحديث",
+    "updatesHistory": "سجل الحالات",
+    "portfolioEmptyTitle": "ابدأ مشروعك الأول",
+    "portfolioEmptyBody": "أنشئ مشروعاً لمنحة أو مقترح، ثم خطط للعمل عبر اللوحة أو الجدول. افتح الاجتماعات والتقويم لعرض تقويم المهام والجدول الزمني/غانت.",
+    "openTaskCalendar": "تقويم المهام",
+    "openGantt": "الجدول الزمني / غانت",
+    "openAwards": "فتح إدارة المنح",
+    "statProjects": "المشاريع",
+    "statFunding": "التمويل",
+    "statOpen": "المهام المفتوحة",
+    "statOverdue": "متأخرة",
+    "openTasksCount": "{{count}} مهام مفتوحة",
+    "noMyTasks": "لا توجد مهام مفتوحة معيّنة لك.",
+    "subtitleEmpty": "لا توجد مشاريع بعد — أنشئ مشروعاً للبدء في التخطيط.",
+    "demoBadge": "بيانات تجريبية",
+    "loading": "جارٍ التحميل…",
+    "kindProposalShort": "مقترح",
+    "kindAwardShort": "منحة",
+    "confirmDeleteProject": "هل تريد حذف هذا المشروع وجميع مهامه؟",
+    "deleteProject": "حذف المشروع",
+    "statuses": {
+      "backlog": "قيد الانتظار",
+      "todo": "للتنفيذ",
+      "doing": "قيد التنفيذ",
+      "review": "قيد المراجعة",
+      "done": "مكتمل"
+    },
+    "priorities": {
+      "low": "منخفضة",
+      "med": "متوسطة",
+      "high": "عالية",
+      "urgent": "عاجلة"
+    },
+    "rag": {
+      "g": "على المسار",
+      "y": "تحت المراقبة",
+      "r": "معرّض للخطر"
     }
   },
   "proposalManagerFloatingCalendar": {
@@ -434,7 +543,28 @@
       "submission": "تسليمات",
       "review": "مراجعات",
       "task": "مهام مفتوحة"
-    }
+    },
+    "modeLabel": "طرق عرض التقويم",
+    "modeCompany": "تقويم الشركة",
+    "modeTasks": "تقويم المهام",
+    "modeGantt": "الجدول الزمني / غانت",
+    "openProjectWorkspace": "فتح مساحة عمل المشروع",
+    "filterProject": "تصفية حسب المشروع",
+    "allProjects": "جميع المشاريع",
+    "taskCalHint": "تواريخ استحقاق مهام المشروع من مساحة عمل المشروع.",
+    "ganttHint": "الجدول الزمني لمهام المشروع مع تواريخ البدء والاستحقاق.",
+    "taskCalEmpty": "لا توجد مهام مشروع بتواريخ استحقاق بعد. أنشئ مهاماً في مساحة عمل المشروع لعرضها هنا.",
+    "ganttEmpty": "أضف مهاماً بتواريخ بدء واستحقاق في مساحة عمل المشروع لعرض الجدول الزمني.",
+    "statProjects": "المشاريع",
+    "statTasks": "المهام المعروضة",
+    "statOpenTasks": "المهام المفتوحة",
+    "statMilestones": "المراحل الرئيسية",
+    "today": "اليوم",
+    "prevMonth": "الشهر السابق",
+    "nextMonth": "الشهر التالي",
+    "moreCount": "+{{count}} المزيد",
+    "colTitle": "العنوان",
+    "baseline": "الخط الأساسي"
   },
   "rfpCollaboration": {
     "pmLoginTitle": "التعاون — مدير العروض",
@@ -1416,7 +1546,11 @@
     "wonAgainst": "فزنا أمام {{names}}",
     "lostAgainst": "خسرنا أمام {{names}}",
     "competingAgainst": "نتنافس أمام {{names}}",
-    "outcome": { "won": "فوز", "lost": "خسارة", "pending": "تصفية" }
+    "outcome": {
+      "won": "فوز",
+      "lost": "خسارة",
+      "pending": "تصفية"
+    }
   },
   "proposalManagerScoring": {
     "eyebrow": "ما بعد الإجراء وملاحظات المنتج",
@@ -1450,9 +1584,22 @@
     "severityLabel": "الخطورة",
     "losses": "الخسائر",
     "theme": "الموضوع",
-    "filters": { "all": "الكل", "won": "فوز", "lost": "خسارة", "pending": "قيد الانتظار" },
-    "outcome": { "won": "فوز", "lost": "خسارة", "pending": "قيد الانتظار" },
-    "severity": { "high": "عالية", "medium": "متوسطة", "low": "منخفضة" },
+    "filters": {
+      "all": "الكل",
+      "won": "فوز",
+      "lost": "خسارة",
+      "pending": "قيد الانتظار"
+    },
+    "outcome": {
+      "won": "فوز",
+      "lost": "خسارة",
+      "pending": "قيد الانتظار"
+    },
+    "severity": {
+      "high": "عالية",
+      "medium": "متوسطة",
+      "low": "منخفضة"
+    },
     "areas": {
       "ingest": "الاستيعاب / مساحة العمل",
       "content": "مركز المحتوى",
@@ -2016,7 +2163,18 @@
     "compliance": "الامتثال",
     "quality": "الجودة",
     "training": "التدريب",
-    "development": "التطوير"
+    "development": "التطوير",
+    "dashboard": "لوحة التحكم",
+    "analyticsReports": "التحليلات والتقارير",
+    "departments": "الأقسام",
+    "approvalCenter": "مركز الموافقات",
+    "strategicPlanning": "التخطيط الاستراتيجي",
+    "auditCompliance": "التدقيق والامتثال",
+    "meetingsCalendar": "الاجتماعات والتقويم",
+    "userManagement": "إدارة المستخدمين",
+    "settings": "الإعدادات",
+    "workspace": "مساحة العمل",
+    "helpSupport": "المساعدة والدعم"
   },
   "marketingHead": {
     "dashboard": "لوحة التحكم",
@@ -2030,7 +2188,7 @@
     "reportingAnalytics": "التقارير والتحليلات",
     "communicationHub": "مركز التواصل",
     "trainingDevelopment": "التدريب والتطوير",
-        "workspace": "مساحة العمل",
+    "workspace": "مساحة العمل",
     "helpSupport": "المساعدة والدعم",
     "rfp": "طلب تقديم العروض"
   },
@@ -2182,12 +2340,10 @@
     "maxFileSize": "الحد الأقصى لحجم الملف",
     "attachInstructions": "انقر للتصفح أو اسحب وأفلت الملفات هنا",
     "language": {
-    "auto": "تلقائي (حسب الواجهة)",
-    "english": "الإنجليزية",
-    "arabic": "العربية"
-
-    
-},
+      "auto": "تلقائي (حسب الواجهة)",
+      "english": "الإنجليزية",
+      "arabic": "العربية"
+    },
     "trial": {
       "title": "التجربة المجانية",
       "questionsUsed": "{{count}} أسئلة مستخدمة",
@@ -2220,17 +2376,61 @@
       "messages": "رسائل",
       "created": "تم الإنشاء",
       "updated": "تم التحديث",
-      
-  "justNow": "الآن",
-  "hoursAgo": "منذ {{hours}} ساعة",
-  "yesterday": "أمس",
-  "noMessages": "لا توجد رسائل بعد",
-  
-  "noChats": "لا يوجد تاريخ محادثات بعد",
-  "messageCount": "{{count}} رسالة",
- 
-  "chatCount": "{{count}} محادثة",
-  "totalMessages": "{{count}} رسالة"
+      "justNow": "الآن",
+      "hoursAgo": "منذ {{hours}} ساعة",
+      "yesterday": "أمس",
+      "noMessages": "لا توجد رسائل بعد",
+      "noChats": "لا يوجد تاريخ محادثات بعد",
+      "messageCount": "{{count}} رسالة",
+      "chatCount": "{{count}} محادثة",
+      "totalMessages": "{{count}} رسالة"
+    },
+    "recentChats": "المحادثات الأخيرة",
+    "streaming": "البث المباشر",
+    "enabled": "مفعّل",
+    "disabled": "معطّل",
+    "director": {
+      "quickActions": "إجراءات سريعة",
+      "strategicAnalysis": "التحليل الاستراتيجي",
+      "departmentOverview": "نظرة عامة على الأقسام",
+      "budgetPlanning": "تخطيط الميزانية",
+      "riskAssessment": "تقييم المخاطر",
+      "complianceCheck": "فحص الامتثال",
+      "meetingPrep": "التحضير للاجتماعات",
+      "tools": "أدوات المدير",
+      "dashboard": "عرض لوحة التحكم",
+      "reports": "التقارير",
+      "analytics": "التحليلات"
+    },
+    "marketing": {
+      "quickActions": "إجراءات التسويق",
+      "campaignStrategy": "استراتيجية الحملات",
+      "leadAnalysis": "تحليل العملاء المحتملين",
+      "contentIdeas": "أفكار المحتوى",
+      "competitorAnalysis": "تحليل المنافسين",
+      "budgetAllocation": "توزيع الميزانية",
+      "eventPlanning": "تخطيط الفعاليات",
+      "tools": "أدوات التسويق",
+      "campaigns": "الحملات",
+      "analytics": "التحليلات",
+      "leads": "العملاء المحتملون",
+      "social": "وسائل التواصل الاجتماعي",
+      "performance": "الأداء"
+    },
+    "recruitment": {
+      "quickActions": "إجراءات القبول",
+      "applicationReview": "مراجعة الطلبات",
+      "enrollmentForecast": "توقعات المسار",
+      "documentVerification": "التحقق من المستندات",
+      "waitlistManagement": "إدارة قائمة الانتظار",
+      "scholarshipAllocation": "تخصيص الحوافز",
+      "complianceCheck": "فحص الامتثال",
+      "tools": "أدوات القبول",
+      "applications": "الطلبات",
+      "analytics": "التحليلات",
+      "verification": "التحقق",
+      "scholarships": "الحوافز",
+      "status": "حالة الطلب"
     }
   }
-} 
+}

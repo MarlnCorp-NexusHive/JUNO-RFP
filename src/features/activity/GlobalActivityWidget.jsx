@@ -13,26 +13,27 @@ import {
 
 const POLL_MS = 15_000;
 
-function relativeTime(iso) {
+function relativeTime(iso, isAr = false) {
   if (!iso) return "";
   const diff = Math.max(0, Date.now() - new Date(iso).getTime());
   const sec = Math.floor(diff / 1000);
-  if (sec < 45) return "Just now";
+  if (sec < 45) return isAr ? "الآن" : "Just now";
   const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m ago`;
+  if (min < 60) return isAr ? `منذ ${min} د` : `${min}m ago`;
   const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
+  if (hr < 24) return isAr ? `منذ ${hr} س` : `${hr}h ago`;
   const days = Math.floor(hr / 24);
-  if (days < 7) return `${days}d ago`;
+  if (days < 7) return isAr ? `منذ ${days} ي` : `${days}d ago`;
   try {
-    return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return new Date(iso).toLocaleDateString(isAr ? "ar" : "en-US", { month: "short", day: "numeric" });
   } catch {
     return "";
   }
 }
 
 export default function GlobalActivityWidget() {
-  const { isRTLMode } = useLocalization();
+  const { isRTLMode, isArabic } = useLocalization();
+  const isAr = Boolean(isArabic || isRTLMode);
   const isTrial = isTrialUserSession();
   const session = getTrialSession();
 
@@ -145,7 +146,7 @@ export default function GlobalActivityWidget() {
       {open ? (
         <div
           role="dialog"
-          aria-label="Organization activity log"
+          aria-label={isAr ? "سجل نشاط المؤسسة" : "Organization activity log"}
           className="w-[360px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900"
         >
           {/* Header */}
@@ -154,7 +155,7 @@ export default function GlobalActivityWidget() {
               <div className="flex items-center gap-2">
                 <FiActivity className="h-4 w-4 text-indigo-600 dark:text-indigo-400" aria-hidden />
                 <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
-                  Activity log
+                  {isAr ? "سجل النشاط" : "Activity log"}
                 </h2>
               </div>
             </div>
@@ -162,7 +163,7 @@ export default function GlobalActivityWidget() {
               <button
                 type="button"
                 onClick={() => void refresh({ silent: false })}
-                title="Refresh activity"
+                title={isAr ? "تحديث النشاط" : "Refresh activity"}
                 className="rounded-lg p-1.5 text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
               >
                 <FiRefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden />
@@ -170,7 +171,7 @@ export default function GlobalActivityWidget() {
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Close activity log"
+                aria-label={isAr ? "إغلاق سجل النشاط" : "Close activity log"}
                 className="rounded-lg p-1.5 text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
               >
                 <FiX className="h-4 w-4" aria-hidden />
@@ -190,7 +191,7 @@ export default function GlobalActivityWidget() {
               }`}
             >
               <FiUsers className="h-3.5 w-3.5" aria-hidden />
-              Team
+              {isAr ? "الفريق" : "Team"}
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[10px] ${
                   scope === "team"
@@ -211,7 +212,7 @@ export default function GlobalActivityWidget() {
               }`}
             >
               <FiUser className="h-3.5 w-3.5" aria-hidden />
-              Yourself
+              {isAr ? "نشاطي" : "Yourself"}
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[10px] ${
                   scope === "mine"
@@ -233,7 +234,7 @@ export default function GlobalActivityWidget() {
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Post a quick team update…"
+              placeholder={isAr ? "انشر تحديثاً سريعاً للفريق…" : "Post a quick team update…"}
               className="flex-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs text-gray-900 outline-none focus:border-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
             />
             <button
@@ -242,7 +243,7 @@ export default function GlobalActivityWidget() {
               className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
             >
               <FiSend className="h-3 w-3" aria-hidden />
-              Log
+              {isAr ? "تسجيل" : "Log"}
             </button>
           </form>
 
@@ -264,13 +265,13 @@ export default function GlobalActivityWidget() {
                         <span className="truncate text-xs font-semibold text-gray-900 dark:text-white">
                           {item.userName}
                           {mine ? (
-                            <span className="ml-1.5 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300">
-                              You
+                            <span className="ms-1.5 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300">
+                              {isAr ? "أنت" : "You"}
                             </span>
                           ) : null}
                         </span>
                         <span className="shrink-0 text-[11px] text-gray-400 dark:text-gray-500">
-                          {relativeTime(item.at)}
+                          {relativeTime(item.at, isAr)}
                         </span>
                       </div>
                       <p className="mt-0.5 text-xs text-gray-700 dark:text-gray-200">
@@ -293,8 +294,12 @@ export default function GlobalActivityWidget() {
             ) : (
               <div className="px-4 py-10 text-center text-xs text-gray-500 dark:text-gray-400">
                 {scope === "mine"
-                  ? "No activity from you yet. Actions you take across JUNO will appear here."
-                  : "No organization activity yet. Actions by you and your teammates will appear here in real time."}
+                  ? isAr
+                    ? "لا يوجد نشاط لك بعد. ستظهر إجراءاتك عبر JUNO هنا."
+                    : "No activity from you yet. Actions you take across JUNO will appear here."
+                  : isAr
+                    ? "لا يوجد نشاط للمؤسسة بعد. ستظهر إجراءاتك وإجراءات فريقك هنا فوراً."
+                    : "No organization activity yet. Actions by you and your teammates will appear here in real time."}
               </div>
             )}
           </div>
@@ -306,8 +311,8 @@ export default function GlobalActivityWidget() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        aria-label="Open activity log"
-        title="Organization activity log"
+        aria-label={isAr ? "فتح سجل النشاط" : "Open activity log"}
+        title={isAr ? "سجل نشاط المؤسسة" : "Organization activity log"}
         className="relative flex h-12 w-12 items-center justify-center rounded-full border border-indigo-500/30 bg-indigo-600 text-white shadow-lg transition hover:scale-105 hover:bg-indigo-700"
       >
         <FiActivity className="h-5 w-5" aria-hidden />

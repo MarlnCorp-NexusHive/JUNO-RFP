@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FiArrowRight, FiPlus, FiTrash2 } from "react-icons/fi";
+import { useLocalization } from "../../../hooks/useLocalization.jsx";
 import { parseLocalStorageJson } from "../../../utils/safeStorage.js";
 import { isProjectTeamName } from "../../../utils/projectTeam.js";
 import { getTrialSession } from "../../../services/trialAuthSession.js";
@@ -85,8 +86,20 @@ function fmtShortDate(iso) {
   return new Date(y, m - 1, day).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+const STAGE_AR_LABEL = {
+  research: "البحث",
+  loi: "خطاب النوايا",
+  drafting: "الصياغة",
+  submitted: "مُقدّم",
+  awarded: "مُرسّى / ممنوح",
+  declined: "مرفوض",
+};
+
 export default function GrantPipelinePage() {
   const navigate = useNavigate();
+  const { isArabic, isRTLMode } = useLocalization();
+  const isAr = Boolean(isArabic || isRTLMode);
+  const stageLabel = (st) => (isAr ? STAGE_AR_LABEL[st.id] || st.label : st.label);
   const demoMode = isDemoProposalManagerSession();
   const myName = useMemo(() => currentUserName(), []);
   const defaultOwner = demoMode ? "ana" : myName || "Me";
@@ -272,10 +285,12 @@ export default function GrantPipelinePage() {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-            Grant pipeline
+            {isAr ? "مسار المنح" : "Grant pipeline"}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Every opportunity from researching to awarded, with owners, amounts, and dates.
+            {isAr
+              ? "كل فرصة من مرحلة البحث حتى الترسية، مع المسؤولين والمبالغ والمواعيد."
+              : "Every opportunity from researching to awarded, with owners, amounts, and dates."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -285,15 +300,15 @@ export default function GrantPipelinePage() {
             onClick={() => setShowAdd((v) => !v)}
           >
             <FiPlus className="h-4 w-4" aria-hidden />
-            Add opportunity
+            {isAr ? "إضافة فرصة" : "Add opportunity"}
           </button>
           <Link to="/app/project-workspace" className={GRANARY_BTN_SECONDARY}>
-            Open project workspace
+            {isAr ? "فتح مساحة عمل المشروع" : "Open project workspace"}
           </Link>
         </div>
       </header>
 
-      {hydrating ? <p className="text-sm text-slate-500">Loading…</p> : null}
+      {hydrating ? <p className="text-sm text-slate-500">{isAr ? "جارٍ التحميل…" : "Loading…"}</p> : null}
 
       {showAdd ? (
         <form
@@ -301,29 +316,35 @@ export default function GrantPipelinePage() {
           className={`${GRANARY_PANEL} grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6`}
         >
           <label className="space-y-1 lg:col-span-2">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Opportunity</span>
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              {isAr ? "الفرصة" : "Opportunity"}
+            </span>
             <input
               type="text"
               required
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Grant or RFP name"
+              placeholder={isAr ? "اسم المنحة أو طلب المقترح" : "Grant or RFP name"}
               className={GRANARY_INPUT}
             />
           </label>
           <label className="space-y-1">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Funder</span>
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              {isAr ? "الجهة الممولة" : "Funder"}
+            </span>
             <input
               type="text"
               value={funder}
               onChange={(e) => setFunder(e.target.value)}
-              placeholder="Agency or foundation"
+              placeholder={isAr ? "الجهة أو المؤسسة" : "Agency or foundation"}
               className={GRANARY_INPUT}
             />
           </label>
           <label className="space-y-1">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Requested ($)</span>
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              {isAr ? "المبلغ المطلوب ($)" : "Requested ($)"}
+            </span>
             <input
               type="number"
               min={0}
@@ -334,15 +355,19 @@ export default function GrantPipelinePage() {
             />
           </label>
           <label className="space-y-1">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Stage</span>
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              {isAr ? "المرحلة" : "Stage"}
+            </span>
             <select value={stage} onChange={(e) => setStage(e.target.value)} className={GRANARY_INPUT}>
               {PIPELINE_STAGES.map((s) => (
-                <option key={s.id} value={s.id}>{s.label}</option>
+                <option key={s.id} value={s.id}>{stageLabel(s)}</option>
               ))}
             </select>
           </label>
           <label className="space-y-1">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Deadline</span>
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              {isAr ? "الموعد النهائي" : "Deadline"}
+            </span>
             <input
               type="date"
               value={due}
@@ -351,7 +376,9 @@ export default function GrantPipelinePage() {
             />
           </label>
           <label className="space-y-1">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Owner</span>
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              {isAr ? "المسؤول" : "Owner"}
+            </span>
             {demoMode ? (
               <select value={owner} onChange={(e) => setOwner(e.target.value)} className={GRANARY_INPUT}>
                 {Object.entries(DEMO_PW_PEOPLE).map(([k, p]) => (
@@ -363,13 +390,15 @@ export default function GrantPipelinePage() {
                 type="text"
                 value={owner}
                 onChange={(e) => setOwner(e.target.value)}
-                placeholder="Owner name"
+                placeholder={isAr ? "اسم المسؤول" : "Owner name"}
                 className={GRANARY_INPUT}
               />
             )}
           </label>
           <label className="space-y-1">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Fit score (0–100)</span>
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              {isAr ? "درجة الملاءمة (0–100)" : "Fit score (0–100)"}
+            </span>
             <input
               type="number"
               min={0}
@@ -380,9 +409,9 @@ export default function GrantPipelinePage() {
             />
           </label>
           <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-4">
-            <button type="submit" className={GRANARY_BTN_PRIMARY}>Save</button>
+            <button type="submit" className={GRANARY_BTN_PRIMARY}>{isAr ? "حفظ" : "Save"}</button>
             <button type="button" className={GRANARY_BTN_SECONDARY} onClick={() => setShowAdd(false)}>
-              Cancel
+              {isAr ? "إلغاء" : "Cancel"}
             </button>
           </div>
         </form>
@@ -391,35 +420,51 @@ export default function GrantPipelinePage() {
       {/* KPI Strip */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className={`${GRANARY_CARD} p-4`}>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Open pipeline</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            {isAr ? "المسار المفتوح" : "Open pipeline"}
+          </p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
             {formatUsdCompact(openValue)}
           </p>
-          <p className="mt-0.5 text-xs text-slate-500">{openItems.length} opportunities</p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {isAr ? `${openItems.length} فرصة` : `${openItems.length} opportunities`}
+          </p>
         </div>
         <div className={`${GRANARY_CARD} p-4`}>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Weighted value</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            {isAr ? "القيمة المرجّحة" : "Weighted value"}
+          </p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
             {formatUsdCompact(weightedValue)}
           </p>
-          <p className="mt-0.5 text-xs text-slate-500">By stage probability</p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {isAr ? "حسب احتمالية المرحلة" : "By stage probability"}
+          </p>
         </div>
         <div className={`${GRANARY_CARD} p-4`}>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Win rate</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            {isAr ? "معدل الفوز" : "Win rate"}
+          </p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
             {winRate}%
           </p>
           <p className="mt-0.5 text-xs text-slate-500">
-            {awardedItems.length} won · {declinedItems.length} declined
+            {isAr
+              ? `${awardedItems.length} فائزة · ${declinedItems.length} مرفوضة`
+              : `${awardedItems.length} won · ${declinedItems.length} declined`}
           </p>
         </div>
         <div className={`${GRANARY_CARD} p-4`}>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Awarded vs. requested</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            {isAr ? "الممنوح مقابل المطلوب" : "Awarded vs. requested"}
+          </p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
             {formatUsdCompact(awardedTotal)}
           </p>
           <p className="mt-0.5 text-xs text-slate-500">
-            of {formatUsdCompact(requestedWon)} requested ({awardedPct}%)
+            {isAr
+              ? `من ${formatUsdCompact(requestedWon)} مطلوب (${awardedPct}%)`
+              : `of ${formatUsdCompact(requestedWon)} requested (${awardedPct}%)`}
           </p>
         </div>
       </section>
@@ -457,7 +502,7 @@ export default function GrantPipelinePage() {
                     aria-hidden
                   />
                   <h2 className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                    {st.label}
+                    {stageLabel(st)}
                   </h2>
                 </div>
                 <span className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-500">
@@ -467,7 +512,7 @@ export default function GrantPipelinePage() {
 
               {col.length === 0 ? (
                 <p className="py-6 text-center text-xs text-slate-400">
-                  Drop an opportunity here
+                  {isAr ? "أسقط فرصة هنا" : "Drop an opportunity here"}
                 </p>
               ) : (
                 col.map((g) => {
@@ -475,12 +520,20 @@ export default function GrantPipelinePage() {
                   const d = diffFromToday(g.due);
                   const dateLabel =
                     st.id === "awarded"
-                      ? `Awarded ${fmtShortDate(g.due)}`
+                      ? isAr
+                        ? `مُرسّاة ${fmtShortDate(g.due)}`
+                        : `Awarded ${fmtShortDate(g.due)}`
                       : st.id === "declined"
-                        ? `Decided ${fmtShortDate(g.due)}`
+                        ? isAr
+                          ? `حُسمت ${fmtShortDate(g.due)}`
+                          : `Decided ${fmtShortDate(g.due)}`
                         : d < 0
-                          ? `Submitted ${fmtShortDate(g.due)}`
-                          : `Due ${fmtShortDate(g.due)} · ${d}d`;
+                          ? isAr
+                            ? `مُقدّمة ${fmtShortDate(g.due)}`
+                            : `Submitted ${fmtShortDate(g.due)}`
+                          : isAr
+                            ? `الاستحقاق ${fmtShortDate(g.due)} · ${d}ي`
+                            : `Due ${fmtShortDate(g.due)} · ${d}d`;
                   return (
                     <article
                       key={g.id}
@@ -506,10 +559,16 @@ export default function GrantPipelinePage() {
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-semibold tabular-nums text-slate-800 dark:text-slate-200">
                           {g.awd
-                            ? `${formatUsdCompact(g.awd)} awarded`
+                            ? isAr
+                              ? `${formatUsdCompact(g.awd)} ممنوح`
+                              : `${formatUsdCompact(g.awd)} awarded`
                             : g.req
-                              ? `${formatUsdCompact(g.req)} req.`
-                              : "Amount not set"}
+                              ? isAr
+                                ? `${formatUsdCompact(g.req)} مطلوب`
+                                : `${formatUsdCompact(g.req)} req.`
+                              : isAr
+                                ? "المبلغ غير محدد"
+                                : "Amount not set"}
                         </span>
                         {person ? (
                           <span
@@ -525,7 +584,7 @@ export default function GrantPipelinePage() {
                       <div className="flex items-center justify-between gap-1 text-[11px]">
                         <span className="text-slate-500">{dateLabel}</span>
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                          Fit {g.fit}
+                          {isAr ? `ملاءمة ${g.fit}` : `Fit ${g.fit}`}
                         </span>
                       </div>
 
@@ -536,7 +595,7 @@ export default function GrantPipelinePage() {
                         className="w-full rounded-md border border-[#D8E0EA] bg-white px-1.5 py-1 text-[11px] text-slate-700 dark:border-[#2A3548] dark:bg-[#0B1017] dark:text-slate-200"
                       >
                         {PIPELINE_STAGES.map((opt) => (
-                          <option key={opt.id} value={opt.id}>{opt.label}</option>
+                          <option key={opt.id} value={opt.id}>{stageLabel(opt)}</option>
                         ))}
                       </select>
 
@@ -545,7 +604,7 @@ export default function GrantPipelinePage() {
                           to="/app/project-workspace"
                           className="inline-flex w-full items-center justify-center gap-1 rounded-md border border-[#D8E0EA] px-2 py-1 text-[11px] font-semibold text-[#3D4F66] hover:bg-[#F0F3F7] dark:border-[#2A3548] dark:text-[#B8C5D6] dark:hover:bg-[#151D2A]"
                         >
-                          Open project
+                          {isAr ? "فتح المشروع" : "Open project"}
                           <FiArrowRight className="h-3 w-3" aria-hidden />
                         </Link>
                       ) : st.id === "awarded" ? (
@@ -554,7 +613,7 @@ export default function GrantPipelinePage() {
                           onClick={() => handleCreateProjectFromAward(g)}
                           className="inline-flex w-full items-center justify-center gap-1 rounded-md bg-[#3D4F66] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#2F3E52] dark:bg-[#8FA3B8] dark:text-[#0B1017]"
                         >
-                          Create project from award
+                          {isAr ? "إنشاء مشروع من المنحة" : "Create project from award"}
                         </button>
                       ) : null}
                     </article>
@@ -571,13 +630,15 @@ export default function GrantPipelinePage() {
         <div className={`${GRANARY_PANEL} space-y-3`}>
           <div>
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Requested vs. awarded
+              {isAr ? "المطلوب مقابل الممنوح" : "Requested vs. awarded"}
             </h2>
-            <p className="text-xs text-slate-500">Won opportunities</p>
+            <p className="text-xs text-slate-500">
+              {isAr ? "الفرص الفائزة" : "Won opportunities"}
+            </p>
           </div>
           {awardedItems.length === 0 ? (
             <p className="py-6 text-center text-xs text-slate-500">
-              No awarded opportunities yet.
+              {isAr ? "لا توجد فرص ممنوحة بعد." : "No awarded opportunities yet."}
             </p>
           ) : (
             <div className="space-y-3">
@@ -612,13 +673,19 @@ export default function GrantPipelinePage() {
         <div className={`${GRANARY_PANEL} space-y-3`}>
           <div>
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Pipeline by funder
+              {isAr ? "المسار حسب الجهة الممولة" : "Pipeline by funder"}
             </h2>
-            <p className="text-xs text-slate-500">Awarded or requested amount, excluding declined</p>
+            <p className="text-xs text-slate-500">
+              {isAr
+                ? "المبلغ الممنوح أو المطلوب، باستثناء المرفوض"
+                : "Awarded or requested amount, excluding declined"}
+            </p>
           </div>
           {byFunder.length === 0 ? (
             <p className="py-6 text-center text-xs text-slate-500">
-              Add opportunities to see funding by agency or foundation.
+              {isAr
+                ? "أضف فرصاً لعرض التمويل حسب الجهة أو المؤسسة."
+                : "Add opportunities to see funding by agency or foundation."}
             </p>
           ) : (
             <div className="space-y-2.5">

@@ -11,6 +11,7 @@ import {
   FiUpload,
   FiX,
 } from "react-icons/fi";
+import { useLocalization } from "../../../hooks/useLocalization.jsx";
 import {
   GRANARY_BTN_PRIMARY,
   GRANARY_BTN_SECONDARY,
@@ -48,8 +49,10 @@ function formatTimestamp(iso) {
 }
 
 export default function ProjectDocumentsTab({ project, demoMode }) {
+  const { isArabic, isRTLMode } = useLocalization();
+  const isAr = Boolean(isArabic || isRTLMode);
   const projectId = project?.id || "general";
-  const projectName = project?.name || "Project";
+  const projectName = project?.name || (isAr ? "المشروع" : "Project");
 
   const [docs, setDocs] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -413,16 +416,29 @@ export default function ProjectDocumentsTab({ project, demoMode }) {
         <div>
           <h3 className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2">
             <FiFileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            Document version control
+            {isAr ? "التحكم في إصدارات المستندات" : "Document version control"}
           </h3>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-            {docs.length} {docs.length === 1 ? "document" : "documents"} · {totalVersions} saved{" "}
-            {totalVersions === 1 ? "version" : "versions"} · Keeps the last{" "}
-            <span className="font-semibold text-gray-700 dark:text-gray-200">
-              {MAX_VERSIONS_PER_DOC} versions
-            </span>{" "}
-            per document
-            {demoMode ? null : " · Saved per tenant"}
+            {isAr ? (
+              <>
+                {docs.length} مستند · {totalVersions} إصدار محفوظ · يحتفظ بآخر{" "}
+                <span className="font-semibold text-gray-700 dark:text-gray-200">
+                  {MAX_VERSIONS_PER_DOC} إصدارات
+                </span>{" "}
+                لكل مستند
+                {demoMode ? null : " · محفوظ لكل مؤسسة"}
+              </>
+            ) : (
+              <>
+                {docs.length} {docs.length === 1 ? "document" : "documents"} · {totalVersions} saved{" "}
+                {totalVersions === 1 ? "version" : "versions"} · Keeps the last{" "}
+                <span className="font-semibold text-gray-700 dark:text-gray-200">
+                  {MAX_VERSIONS_PER_DOC} versions
+                </span>{" "}
+                per document
+                {demoMode ? null : " · Saved per tenant"}
+              </>
+            )}
           </p>
         </div>
         <button
@@ -434,7 +450,7 @@ export default function ProjectDocumentsTab({ project, demoMode }) {
           className={`${GRANARY_BTN_PRIMARY} inline-flex items-center gap-1.5 text-xs`}
         >
           <FiUpload className="w-3.5 h-3.5" />
-          Upload document
+          {isAr ? "رفع مستند" : "Upload document"}
         </button>
       </div>
 
@@ -459,8 +475,9 @@ export default function ProjectDocumentsTab({ project, demoMode }) {
         <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5">
             <FiAlertTriangle className="w-4 h-4 shrink-0" />
-            This file is identical to the latest version (v{duplicatePrompt.latestVersion}). Upload
-            anyway?
+            {isAr
+              ? `هذا الملف مطابق لآخر إصدار (v${duplicatePrompt.latestVersion}). هل تريد رفعه على أي حال؟`
+              : `This file is identical to the latest version (v${duplicatePrompt.latestVersion}). Upload anyway?`}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -475,14 +492,14 @@ export default function ProjectDocumentsTab({ project, demoMode }) {
               }
               className="px-2.5 py-1 rounded bg-amber-600 text-white font-medium hover:bg-amber-700"
             >
-              Upload anyway
+              {isAr ? "رفع على أي حال" : "Upload anyway"}
             </button>
             <button
               type="button"
               onClick={() => setDuplicatePrompt(null)}
               className="px-2 py-1 rounded border border-amber-400/60 hover:bg-amber-100 dark:hover:bg-amber-900/40"
             >
-              Cancel
+              {isAr ? "إلغاء" : "Cancel"}
             </button>
           </div>
         </div>
@@ -493,13 +510,13 @@ export default function ProjectDocumentsTab({ project, demoMode }) {
         <form onSubmit={handleCreateDocument} className={`${GRANARY_CARD} p-4 space-y-3`}>
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-700 dark:text-gray-200">
-              Upload new document (v1)
+              {isAr ? "رفع مستند جديد (v1)" : "Upload new document (v1)"}
             </h4>
             <button
               type="button"
               onClick={() => setShowNewForm(false)}
               className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-              aria-label="Close upload form"
+              aria-label={isAr ? "إغلاق نموذج الرفع" : "Close upload form"}
             >
               <FiX className="w-4 h-4" />
             </button>
@@ -507,19 +524,19 @@ export default function ProjectDocumentsTab({ project, demoMode }) {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label className="block text-[11px] font-medium text-gray-600 dark:text-gray-300 mb-1">
-                Document title
+                {isAr ? "عنوان المستند" : "Document title"}
               </label>
               <input
                 type="text"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="e.g. Technical Proposal Narrative"
+                placeholder={isAr ? "مثال: السرد الفني للمقترح" : "e.g. Technical Proposal Narrative"}
                 className={GRANARY_INPUT}
               />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-gray-600 dark:text-gray-300 mb-1">
-                Category
+                {isAr ? "الفئة" : "Category"}
               </label>
               <select
                 value={newCategory}
@@ -535,7 +552,7 @@ export default function ProjectDocumentsTab({ project, demoMode }) {
             </div>
             <div>
               <label className="block text-[11px] font-medium text-gray-600 dark:text-gray-300 mb-1">
-                File (max 20 MB)
+                {isAr ? "الملف (بحد أقصى 20 ميجابايت)" : "File (max 20 MB)"}
               </label>
               <input
                 ref={newFileInputRef}
@@ -548,13 +565,13 @@ export default function ProjectDocumentsTab({ project, demoMode }) {
           </div>
           <div>
             <label className="block text-[11px] font-medium text-gray-600 dark:text-gray-300 mb-1">
-              Version note (optional)
+              {isAr ? "ملاحظة الإصدار (اختياري)" : "Version note (optional)"}
             </label>
             <input
               type="text"
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
-              placeholder="e.g. Initial outline and compliance matrix"
+              placeholder={isAr ? "مثال: المخطط الأولي ومصفوفة الامتثال" : "e.g. Initial outline and compliance matrix"}
               className={GRANARY_INPUT}
             />
           </div>
@@ -564,14 +581,14 @@ export default function ProjectDocumentsTab({ project, demoMode }) {
               onClick={() => setShowNewForm(false)}
               className={`${GRANARY_BTN_SECONDARY} text-xs`}
             >
-              Cancel
+              {isAr ? "إلغاء" : "Cancel"}
             </button>
             <button
               type="submit"
               disabled={submittingNew || !newFile}
               className={`${GRANARY_BTN_PRIMARY} text-xs disabled:opacity-50`}
             >
-              {submittingNew ? "Uploading…" : "Save v1"}
+              {submittingNew ? (isAr ? "جارٍ الرفع…" : "Uploading…") : isAr ? "حفظ v1" : "Save v1"}
             </button>
           </div>
         </form>
@@ -580,17 +597,18 @@ export default function ProjectDocumentsTab({ project, demoMode }) {
       {/* Document list */}
       {loading ? (
         <div className={`${GRANARY_CARD} p-8 text-center text-xs text-gray-500 dark:text-gray-400`}>
-          Loading project documents…
+          {isAr ? "جارٍ تحميل مستندات المشروع…" : "Loading project documents…"}
         </div>
       ) : docs.length === 0 ? (
         <div className={`${GRANARY_CARD} p-8 text-center space-y-2`}>
           <FiFileText className="w-7 h-7 mx-auto text-gray-400" />
           <p className="text-sm font-medium text-gray-800 dark:text-gray-100">
-            No documents uploaded yet
+            {isAr ? "لم يتم رفع أي مستندات بعد" : "No documents uploaded yet"}
           </p>
           <p className="text-xs text-gray-500 dark:text-gray-400 max-w-md mx-auto">
-            Upload a proposal draft, budget workbook, or RFP amendment. JUNO automatically tracks
-            version history and keeps the last {MAX_VERSIONS_PER_DOC} versions for each document.
+            {isAr
+              ? `ارفع مسودة مقترح أو ملف ميزانية أو تعديل طلب مقترح. يتتبع JUNO سجل الإصدارات تلقائياً ويحتفظ بآخر ${MAX_VERSIONS_PER_DOC} إصدارات لكل مستند.`
+              : `Upload a proposal draft, budget workbook, or RFP amendment. JUNO automatically tracks version history and keeps the last ${MAX_VERSIONS_PER_DOC} versions for each document.`}
           </p>
         </div>
       ) : (
@@ -612,15 +630,15 @@ export default function ProjectDocumentsTab({ project, demoMode }) {
                       </span>
                       {latest && (
                         <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
-                          v{latest.version} · Latest
+                          v{latest.version} · {isAr ? "الأحدث" : "Latest"}
                         </span>
                       )}
                     </div>
                     {latest && (
                       <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate">
-                        {latest.fileName} · {formatBytes(latest.size)} · Updated{" "}
-                        {formatTimestamp(latest.uploadedAt)} by{" "}
-                        {latest.uploadedBy?.name || "Team member"}
+                        {latest.fileName} · {formatBytes(latest.size)} · {isAr ? "حُدّث" : "Updated"}{" "}
+                        {formatTimestamp(latest.uploadedAt)} {isAr ? "بواسطة" : "by"}{" "}
+                        {latest.uploadedBy?.name || (isAr ? "عضو الفريق" : "Team member")}
                       </p>
                     )}
                     {latest?.note && (
@@ -642,17 +660,17 @@ export default function ProjectDocumentsTab({ project, demoMode }) {
                       className={`${GRANARY_BTN_SECONDARY} inline-flex items-center gap-1 text-xs`}
                     >
                       <FiUpload className="w-3.5 h-3.5" />
-                      New version
+                      {isAr ? "إصدار جديد" : "New version"}
                     </button>
                     {latest && (
                       <button
                         type="button"
                         onClick={() => handleDownload(doc, latest)}
                         className={`${GRANARY_BTN_SECONDARY} inline-flex items-center gap-1 text-xs`}
-                        title="Download latest version"
+                        title={isAr ? "تنزيل أحدث إصدار" : "Download latest version"}
                       >
                         <FiDownload className="w-3.5 h-3.5" />
-                        Download
+                        {isAr ? "تنزيل" : "Download"}
                       </button>
                     )}
                     <button
@@ -661,7 +679,7 @@ export default function ProjectDocumentsTab({ project, demoMode }) {
                       className={`${GRANARY_BTN_SECONDARY} inline-flex items-center gap-1 text-xs`}
                     >
                       <FiClock className="w-3.5 h-3.5" />
-                      History ({doc.versions?.length || 0}/{MAX_VERSIONS_PER_DOC})
+                      {isAr ? "السجل" : "History"} ({doc.versions?.length || 0}/{MAX_VERSIONS_PER_DOC})
                       {isExpanded ? (
                         <FiChevronUp className="w-3.5 h-3.5" />
                       ) : (
@@ -784,17 +802,21 @@ export default function ProjectDocumentsTab({ project, demoMode }) {
                               className="px-2 py-1 rounded border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 inline-flex items-center gap-1"
                             >
                               <FiDownload className="w-3 h-3" />
-                              Download
+                              {isAr ? "تنزيل" : "Download"}
                             </button>
                             {!isLatest && (
                               <button
                                 type="button"
                                 onClick={() => handleRestore(doc, ver)}
                                 className="px-2 py-1 rounded border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 inline-flex items-center gap-1"
-                                title={`Restore v${ver.version} as v${doc.nextVersion}`}
+                                title={
+                                  isAr
+                                    ? `استعادة v${ver.version} كـ v${doc.nextVersion}`
+                                    : `Restore v${ver.version} as v${doc.nextVersion}`
+                                }
                               >
                                 <FiRotateCcw className="w-3 h-3" />
-                                Restore
+                                {isAr ? "استعادة" : "Restore"}
                               </button>
                             )}
                             <button
