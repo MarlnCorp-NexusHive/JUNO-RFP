@@ -14,8 +14,9 @@ function visibleFeatures() {
   const session = getTrialSession();
   const user = parseLocalStorageJson("rbac_current_user");
   const trial = Boolean(session?.token || user?.isTrialUser);
-  if (!trial) return proposalManagerFeatures;
-  return proposalManagerFeatures.filter((f) => {
+  const visible = proposalManagerFeatures.filter((f) => !f.hidden);
+  if (!trial) return visible;
+  return visible.filter((f) => {
     const route = String(f.route || "");
     return !route.includes("/topology") && !route.includes("/capture-strategy");
   });

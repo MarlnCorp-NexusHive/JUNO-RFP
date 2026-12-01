@@ -50,13 +50,13 @@ export const proposalManagerFeatures = [
   { label: "proposalManager.technicalSolutioning", icon: "🏗️", route: "/app/technical-solutioning", description: "AI solution architecture from reference designs and RFP requirements", hub: "respond" },
   { label: "proposalManager.topology", icon: "🧭", route: "/app/topology", description: "Customer infrastructure topography with JUNO overlay and RFP legends", hub: "respond" },
   { label: "proposalManager.bidVault", icon: "📦", route: "/app/bid-vault", description: "Bid repository and submissions", hub: "respond" },
-  { label: "proposalManager.scoring", icon: "🏅", route: "/app/scoring", description: "Win/loss scoring, debrief ingest, and product capability gaps", hub: "manage" },
+  { label: "proposalManager.scoring", icon: "🏅", route: "/app/scoring", description: "Win/loss scoring, debrief ingest, and product capability gaps", hub: "manage", hidden: true },
   { label: "proposalManager.winSlide", icon: "🖼️", route: "/app/win-slide", description: "Post-selection win slide: POV, proof, and who we won or lost against", hub: "manage" },
-  { label: "proposalManager.captureStrategy", icon: "🗺️", route: "/app/capture-strategy", description: "Capture strategy and planning", hub: "find" },
+  { label: "proposalManager.captureStrategy", icon: "🗺️", route: "/app/capture-strategy", description: "Capture strategy and planning", hub: "find", hidden: true },
   { label: "proposalManager.contentHub", icon: "📝", route: "/app/content-hub", description: "Content library and assets", hub: "respond" },
   { label: "proposalManager.pricing", icon: "💰", route: "/app/pricing", description: "Pricing and cost proposals", hub: "respond" },
   { label: "proposalManager.communication", icon: "💬", route: "/app/communication", description: "Internal Communication Hub", hub: "manage" },
-  { label: "proposalManager.compliance", icon: "🕵️", route: "/app/compliance", description: "Audit, Compliance, Legal Docs", hub: "manage" },
+  { label: "proposalManager.compliance", icon: "🕵️", route: "/app/compliance", description: "Audit, Compliance, Legal Docs", hub: "manage", hidden: true },
   { label: "proposalManager.meetingsCalendar", icon: "🗓️", route: "/app/meetings-calendar", description: "Scheduler, Minutes, Events", hub: "manage" },
   { label: "director.userManagement", icon: "👤", route: "/app/user-management", description: "Roles, Permissions, Admin Controls", hub: "account" },
   { label: "director.helpSupport", icon: "🆘", route: "/app/help-support", description: "Technical Support, Handbook", hub: "account" },
@@ -67,8 +67,15 @@ export function getHubById(hubId) {
   return PROPOSAL_MANAGER_HUBS.find((h) => h.id === hubId) || null;
 }
 
+export function isHiddenFeatureRoute(pathname) {
+  const path = String(pathname || "");
+  return proposalManagerFeatures.some(
+    (f) => f.hidden && f.route && (path === f.route || path.startsWith(`${f.route}/`)),
+  );
+}
+
 export function featuresForHub(hubId, features = proposalManagerFeatures) {
-  return features.filter((f) => f.hub === hubId);
+  return features.filter((f) => f.hub === hubId && !f.hidden);
 }
 
 /** Resolve which hub owns the current path (null on /app/home root). */

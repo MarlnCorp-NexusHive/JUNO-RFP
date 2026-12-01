@@ -4,6 +4,7 @@ import {
   HUB_HOME_FEATURE,
   hubForRoute,
   featuresForHub,
+  isHiddenFeatureRoute,
   proposalManagerFeatures,
 } from "./proposalManagerFeatures";
 import { Outlet, useLocation, Navigate } from "react-router-dom";
@@ -42,8 +43,9 @@ function sidebarUserLabel() {
 }
 
 function allSidebarFeatures() {
-  if (!isTrialUser()) return proposalManagerFeatures;
-  return proposalManagerFeatures.filter((f) => {
+  const visible = proposalManagerFeatures.filter((f) => !f.hidden);
+  if (!isTrialUser()) return visible;
+  return visible.filter((f) => {
     const route = String(f.route || "");
     return !route.includes("/topology") && !route.includes("/capture-strategy");
   });
@@ -95,12 +97,13 @@ export default function ProposalManagerLayout() {
     return [HUB_HOME_FEATURE, ...hubTools];
   }, [navMode, baseFeatures, location.pathname]);
 
-  // Trial: hide Topology + Capture Strategy — bounce direct URL hits back to landing
-  const trialBlocked =
-    isTrialUser() &&
-    (String(location.pathname || "").includes("/topology") ||
-      String(location.pathname || "").includes("/capture-strategy"));
-  if (trialBlocked) {
+  // Hide globally disabled tabs (Compliance, Scoring, Capture Strategy) and trial-only Topology
+  const routeBlocked =
+    isHiddenFeatureRoute(location.pathname) ||
+    (isTrialUser() &&
+      (String(location.pathname || "").includes("/topology") ||
+        String(location.pathname || "").includes("/capture-strategy")));
+  if (routeBlocked) {
     return <Navigate to={proposalManagerLandingPath()} replace />;
   }
 
