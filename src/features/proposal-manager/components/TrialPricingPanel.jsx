@@ -28,6 +28,9 @@ import {
   addVolume,
   updateVolume,
   removeVolume,
+  addLineItem,
+  updateLineItem,
+  removeLineItem,
   openOrCreateVolumeForShortlist,
   applyHourEstimatesToVolume,
   getPricingSummary,
@@ -42,6 +45,7 @@ import {
   estimatePricingHours,
   pricingRiskNote,
 } from "../../../services/api.js";
+import SupplierPricingTable from "./SupplierPricingTable.jsx";
 
 const emptyRate = () => ({ role: "", rate: 100, loaded: 120, billable: 100, notes: "" });
 const emptyVolume = () => ({
@@ -141,6 +145,7 @@ export default function TrialPricingPanel({ issuer, clearLink }) {
   const tabs = [
     { id: "labor", label: t("proposalManagerPricing.tabs.laborRates") },
     { id: "volumes", label: t("proposalManagerPricing.tabs.costVolumes") },
+    { id: "suppliers", label: t("proposalManagerPricing.tabs.supplierPricing", { defaultValue: "Supplier Pricing" }) },
     { id: "trends", label: t("proposalManagerPricing.tabs.trends") },
   ];
 
@@ -723,6 +728,20 @@ export default function TrialPricingPanel({ issuer, clearLink }) {
             )}
           </div>
         </>
+      )}
+
+      {activeTab === "suppliers" && (
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+          <SupplierPricingTable
+            items={data.lineItems || []}
+            currency={currency}
+            editable
+            isArabic={isArabic}
+            onAdd={(row) => setData(addLineItem(row))}
+            onUpdate={(id, patch) => setData(updateLineItem(id, patch))}
+            onRemove={(id) => setData(removeLineItem(id))}
+          />
+        </motion.div>
       )}
 
       {activeTab === "trends" && (

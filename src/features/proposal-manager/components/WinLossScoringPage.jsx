@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { FiPlus, FiRefreshCw, FiX, FiZap } from "react-icons/fi";
+import { useTranslation } from "react-i18next";
 import "../../settings/junoWorkspaceSettings.css";
 import { getTrialSession } from "../../../services/trialAuthSession.js";
 import { isTrialUserSession } from "../../rfp-collaboration/useTrialCollabT.js";
@@ -25,6 +26,7 @@ import {
   saveDemoLeaderboard,
   saveTenantLeaderboard,
 } from "../services/winLossLeaderboardStore.js";
+import GoNoGoScoringPanel from "./GoNoGoScoringPanel.jsx";
 
 const RC = ["#E5484D", "#F59E0B", "#8B5CF6", "#3B82F6", "#14B8A6", "#EC4899", "#94A3B8"];
 const SECTORS = ["Public sector", "Health", "Education", "Commercial", "Nonprofit", "Other"];
@@ -86,9 +88,11 @@ function RateBars({ rows, emptyText = "No outcomes recorded yet." }) {
 }
 
 export default function WinLossScoringPage() {
+  const { t } = useTranslation();
   const isTrial = isTrialUserSession();
   const trialSession = getTrialSession();
   const tenantId = trialSession?.tenantId || "tenant";
+  const [mainTab, setMainTab] = useState("goNoGo");
 
   const initialData = useMemo(() => {
     if (isTrial) return emptyTenantLeaderboard();
@@ -347,12 +351,62 @@ export default function WinLossScoringPage() {
   const avgWin = won.length ? wonVal / won.length : 0;
 
   return (
-    <div className="juno-ws-settings w-full" data-tour="juno-winloss">
-      <div className="greet">
+    <div className="juno-ws-settings w-full space-y-4" data-tour="juno-scoring">
+      <div className="greet" style={{ marginBottom: 0 }}>
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">
-            Win/loss &amp; leaderboard
+            {t("proposalManagerScoring.pageTitle", { defaultValue: "Scoring" })}
           </h1>
+          <p className="sub mt-1 text-gray-600 dark:text-gray-300">
+            {t("proposalManagerScoring.pageSubtitle", {
+              defaultValue: "Qualify bids with Go / No-Go, then learn from win/loss outcomes.",
+            })}
+          </p>
+        </div>
+      </div>
+
+      <div
+        className="inline-flex rounded-[10px] border border-[#D8E0EA] bg-white p-1 dark:border-[#2A3548] dark:bg-[#151D2A]"
+        role="tablist"
+        aria-label={t("proposalManagerScoring.tabsLabel", { defaultValue: "Scoring views" })}
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mainTab === "goNoGo"}
+          className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+            mainTab === "goNoGo"
+              ? "bg-[#3D4F66] text-white dark:bg-[#8FA3B8] dark:text-[#0B1017]"
+              : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60"
+          }`}
+          onClick={() => setMainTab("goNoGo")}
+        >
+          {t("proposalManagerScoring.tabGoNoGo", { defaultValue: "Go / No-Go" })}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mainTab === "winLoss"}
+          className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+            mainTab === "winLoss"
+              ? "bg-[#3D4F66] text-white dark:bg-[#8FA3B8] dark:text-[#0B1017]"
+              : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60"
+          }`}
+          onClick={() => setMainTab("winLoss")}
+        >
+          {t("proposalManagerScoring.tabWinLoss", { defaultValue: "Win / Loss" })}
+        </button>
+      </div>
+
+      {mainTab === "goNoGo" ? <GoNoGoScoringPanel /> : null}
+
+      {mainTab === "winLoss" ? (
+        <>
+      <div className="greet">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+            {t("proposalManagerScoring.winLossTitle", { defaultValue: "Win/loss & leaderboard" })}
+          </h2>
           <p className="sub mt-1 text-gray-600 dark:text-gray-300">
             {isTrial ? curWS.n : wlAll ? "All workspaces" : curWS.n} · learn from every result
             {isTrial && loadingRemote ? " · syncing…" : ""}
@@ -735,27 +789,27 @@ export default function WinLossScoringPage() {
               <p className="sub">Wins by workspace</p>
             </div>
           </div>
-          {teamLeaderboard.map((t, i) => (
+          {teamLeaderboard.map((row, i) => (
             <div
-              key={t.w.id}
+              key={row.w.id}
               className="hs-row"
               style={{ padding: "10px 16px", gridTemplateColumns: "28px 170px minmax(0,1fr) 50px" }}
             >
               <span className={`rank r${i}`}>{i + 1}</span>
               <span className="hs-l">
-                <span className="wsdot" style={{ background: t.w.c }} />
-                {t.w.n}
+                <span className="wsdot" style={{ background: row.w.c }} />
+                {row.w.n}
               </span>
               <div className="hs-bar">
                 <i
                   style={{
-                    width: `${teamLeaderboard[0]?.won ? (t.won / teamLeaderboard[0].won) * 100 : 0}%`,
-                    background: t.w.c,
+                    width: `${teamLeaderboard[0]?.won ? (row.won / teamLeaderboard[0].won) * 100 : 0}%`,
+                    background: row.w.c,
                   }}
                 />
               </div>
               <b className="tnum" style={{ textAlign: "right" }}>
-                {t.won}
+                {row.won}
               </b>
             </div>
           ))}
@@ -763,6 +817,8 @@ export default function WinLossScoringPage() {
       </div>
 
       {toast ? <div className="toast">{toast}</div> : null}
+        </>
+      ) : null}
     </div>
   );
 }

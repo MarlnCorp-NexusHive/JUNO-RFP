@@ -11,6 +11,7 @@ export const PRICING_CHANGED_EVENT = "juno-trial-pricing-changed";
 const EMPTY = {
   laborRates: [],
   volumes: [],
+  lineItems: [],
   settings: { currency: "USD", defaultWrap: 1.2 },
 };
 
@@ -123,6 +124,43 @@ function normalizeSettings(settings) {
   };
 }
 
+function pct(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(99.99, Math.round(n * 100) / 100));
+}
+
+/** Industry-standard markup: Final = Total cost × (1 + Margin%/100). */
+export function computeLineTotals({ unitQty, unitRate, marginPct }) {
+  const qty = hours(unitQty);
+  const rate = money(unitRate);
+  const margin = pct(marginPct);
+  const totalCost = money(qty * rate);
+  const finalPrice = money(totalCost * (1 + margin / 100));
+  return { unitQty: qty, unitRate: rate, marginPct: margin, totalCost, finalPrice };
+}
+
+function normalizeLineItem(row) {
+  if (!row || typeof row !== "object") return null;
+  const supplierName = String(row.supplierName || "").trim();
+  const unitName = String(row.unitName || "").trim();
+  if (!supplierName && !unitName) return null;
+  const computed = computeLineTotals({
+    unitQty: row.unitQty,
+    unitRate: row.unitRate,
+    marginPct: row.marginPct,
+  });
+  return {
+    id: String(row.id || "").trim() || newId("li"),
+    supplierName: supplierName || "Supplier",
+    unitName: unitName || "Unit",
+    unitLabel: String(row.unitLabel || "/hr").trim() || "/hr",
+    ...computed,
+    notes: String(row.notes || "").trim(),
+    updatedAt: String(row.updatedAt || new Date().toISOString()),
+  };
+}
+
 function normalizeBlob(data) {
   const laborRates = Array.isArray(data?.laborRates)
     ? data.laborRates.map(normalizeRate).filter(Boolean)
@@ -130,9 +168,13 @@ function normalizeBlob(data) {
   const volumes = Array.isArray(data?.volumes)
     ? data.volumes.map((v) => normalizeVolume(v, laborRates)).filter(Boolean)
     : [];
+  const lineItems = Array.isArray(data?.lineItems)
+    ? data.lineItems.map(normalizeLineItem).filter(Boolean)
+    : [];
   return {
     laborRates,
     volumes,
+    lineItems,
     settings: normalizeSettings(data?.settings),
   };
 }
@@ -140,10 +182,24 @@ function normalizeBlob(data) {
 function readRaw() {
   try {
     const raw = localStorage.getItem(storageKey());
-    if (!raw) return { ...EMPTY, laborRates: [], volumes: [], settings: { ...EMPTY.settings } };
+    if (!raw) {
+      return {
+        ...EMPTY,
+        laborRates: [],
+        volumes: [],
+        lineItems: [],
+        settings: { ...EMPTY.settings },
+      };
+    }
     return normalizeBlob(JSON.parse(raw));
   } catch {
-    return { ...EMPTY, laborRates: [], volumes: [], settings: { ...EMPTY.settings } };
+    return {
+      ...EMPTY,
+      laborRates: [],
+      volumes: [],
+      lineItems: [],
+      settings: { ...EMPTY.settings },
+    };
   }
 }
 
@@ -176,6 +232,61 @@ export function listVolumes() {
   return readRaw()
     .volumes.slice()
     .sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0));
+}
+
+export function listLineItems() {
+  return readRaw()
+    .lineItems.slice()
+    .sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0));
+}
+
+export function addLineItem(input = {}) {
+  const data = readRaw();
+  const item = normalizeLineItem({
+    ...input,
+    id: newId("li"),
+    updatedAt: new Date().toISOString(),
+  });
+  if (!item) return data;
+  data.lineItems = [item, ...data.lineItems];
+  return writeRaw(data);
+}
+
+export function updateLineItem(id, patch = {}) {
+  const data = readRaw();
+  const idx = data.lineItems.findIndex((r) => r.id === id);
+  if (idx < 0) return data;
+  const next = normalizeLineItem({
+    ...data.lineItems[idx],
+    ...patch,
+    id,
+    updatedAt: new Date().toISOString(),
+  });
+  if (!next) return data;
+  data.lineItems[idx] = next;
+  return writeRaw(data);
+}
+
+export function removeLineItem(id) {
+  const data = readRaw();
+  data.lineItems = data.lineItems.filter((r) => r.id !== id);
+  return writeRaw(data);
+}
+
+export function getLineItemsSummary(data = readRaw()) {
+  const items = Array.isArray(data?.lineItems) ? data.lineItems : [];
+  const totalCost = money(items.reduce((s, r) => s + (r.totalCost || 0), 0));
+  const finalPricing = money(items.reduce((s, r) => s + (r.finalPrice || 0), 0));
+  const marginDollars = money(finalPricing - totalCost);
+  const blendedMargin =
+    totalCost > 0 ? Math.round((marginDollars / totalCost) * 1000) / 10 : 0;
+  return {
+    rowCount: items.length,
+    totalCost,
+    finalPricing,
+    marginDollars,
+    blendedMargin,
+  };
 }
 
 export function getVolume(id) {
@@ -356,11 +467,16 @@ export function getPricingSummary(data = readRaw()) {
   const totalAll = volumes.reduce((s, v) => s + (v.total || 0), 0);
   const subsAll = volumes.reduce((s, v) => s + (v.subcontractors || 0), 0);
   const subShare = totalAll > 0 ? Math.round((subsAll / totalAll) * 100) : 0;
+  const lineSummary = getLineItemsSummary(data);
   return {
     activeProposals: active,
     avgBidPrice: avgBid,
     targetCostRatio: targetRatio,
     subcontractorShare: subShare,
+    supplierRows: lineSummary.rowCount,
+    supplierTotalCost: lineSummary.totalCost,
+    supplierFinalPricing: lineSummary.finalPricing,
+    supplierBlendedMargin: lineSummary.blendedMargin,
   };
 }
 

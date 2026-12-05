@@ -27,6 +27,8 @@ export const FEATURE_KEYS = [
   "documentVersions",
   "settings",
   "activity",
+  "colorReviews",
+  "goNoGo",
 ];
 
 const EMPTY_BY_KEY = {
@@ -41,6 +43,7 @@ const EMPTY_BY_KEY = {
   pricing: {
     laborRates: [],
     volumes: [],
+    lineItems: [],
     settings: { currency: "USD", defaultWrap: 1.2 },
   },
   bidVault: { submissions: [], winLoss: [], pipeline: [] },
@@ -62,6 +65,8 @@ const EMPTY_BY_KEY = {
   grantPipeline: { items: [] },
   documentVersions: { documents: [] },
   activity: { items: [] },
+  colorReviews: { pursuits: [] },
+  goNoGo: { assessments: [] },
   dashboard: {
     docInsights: {},
     charts: {

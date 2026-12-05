@@ -1051,8 +1051,14 @@ export default function SourceDocsPage() {
             <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">
               {t("proposalManagerSourceDocs.boilerplateEyebrow")}
             </p>
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-              {t("proposalManagerSourceDocs.boilerplateTitle")}
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+              <span>{t("proposalManagerSourceDocs.boilerplateTitle")}</span>
+              <span
+                className="shrink-0 rounded-md bg-indigo-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200"
+                aria-label={`${boilerplateDocs.length} items`}
+              >
+                {boilerplateDocs.length}
+              </span>
             </h2>
           </div>
           <div>
@@ -1094,7 +1100,15 @@ export default function SourceDocsPage() {
         data-tour-position="top"
       >
         <div className="flex flex-wrap items-center justify-between gap-4 mb-3">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("proposalManagerSourceDocs.uploadedDocumentsTitle")}</h2>
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+            <span>{t("proposalManagerSourceDocs.uploadedDocumentsTitle")}</span>
+            <span
+              className="shrink-0 rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-gray-600 dark:bg-gray-700 dark:text-gray-300"
+              aria-label={`${libraryDocs.length} items`}
+            >
+              {libraryDocs.length}
+            </span>
+          </h2>
           {libraryDocs.length > 0 && (
             <div className="flex flex-wrap items-center gap-3">
               <label className="text-sm text-gray-600 dark:text-gray-400">{t("proposalManagerSourceDocs.sortBy")}</label>

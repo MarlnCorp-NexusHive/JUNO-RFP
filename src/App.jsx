@@ -105,6 +105,7 @@ import ProposalManagerLayout from './features/proposal-manager/components/Propos
 import TechnicalSolutioningPage from './features/proposal-manager/components/TechnicalSolutioningPage';
 import TopologyPage from './features/proposal-manager/components/TopologyPage';
 import WinLossScoringPage from './features/proposal-manager/components/WinLossScoringPage';
+import ColorTeamReviewsPage from './features/proposal-manager/components/ColorTeamReviewsPage';
 import WinSlidePage from './features/proposal-manager/components/WinSlidePage';
 import GrantsPage from './features/proposal-manager/components/GrantsPage';
 import AwardManagementPage from './features/proposal-manager/components/AwardManagementPage';
@@ -280,6 +281,7 @@ export default function App() {
           <Route path="team" element={<MarketingHeadTeamManagement />} />
           <Route path="bid-vault" element={<DirectorAnalyticsReports />} />
           <Route path="scoring" element={<WinLossScoringPage />} />
+          <Route path="color-reviews" element={<ColorTeamReviewsPage />} />
           <Route path="win-slide" element={<WinSlidePage />} />
           <Route path="grants" element={<GrantsPage />} />
           <Route path="award-management" element={<AwardManagementPage />} />

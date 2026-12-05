@@ -171,8 +171,15 @@ export function saveFolders(folders) {
 
 export function addFolder(name, parentId = null) {
   const folders = getFolders();
+  const cleanName = String(name || "").trim() || "New folder";
+  const parent = parentId ? folders.find((f) => f.id === parentId) : null;
   const id = `folder_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-  folders.push({ id, name, parentId, createdAt: new Date().toISOString() });
+  folders.push({
+    id,
+    name: cleanName,
+    parentId: parent ? parent.id : null,
+    createdAt: new Date().toISOString(),
+  });
   saveFolders(folders);
   return id;
 }
@@ -182,8 +189,96 @@ export function updateFolder(id, name) {
   saveFolders(folders);
 }
 
+/** All descendant folder ids (children, grandchildren, …), excluding the root id itself. */
+export function listDescendantFolderIds(folderId, folders = getFolders()) {
+  const byParent = new Map();
+  for (const f of folders) {
+    const pid = f.parentId || null;
+    if (!byParent.has(pid)) byParent.set(pid, []);
+    byParent.get(pid).push(f.id);
+  }
+  const out = [];
+  const stack = [...(byParent.get(folderId) || [])];
+  while (stack.length) {
+    const id = stack.pop();
+    out.push(id);
+    const kids = byParent.get(id) || [];
+    for (const k of kids) stack.push(k);
+  }
+  return out;
+}
+
+/**
+ * Nested tree for sidebar rendering.
+ * @returns {{ id, name, parentId, createdAt, depth, children }[]}
+ */
+export function buildFolderTree(folders = getFolders()) {
+  const list = Array.isArray(folders) ? folders : [];
+  const nodes = new Map(
+    list.map((f) => [
+      f.id,
+      {
+        id: f.id,
+        name: f.name,
+        parentId: f.parentId || null,
+        createdAt: f.createdAt,
+        depth: 0,
+        children: [],
+      },
+    ]),
+  );
+  const roots = [];
+  for (const node of nodes.values()) {
+    if (node.parentId && nodes.has(node.parentId)) {
+      nodes.get(node.parentId).children.push(node);
+    } else {
+      node.parentId = null;
+      roots.push(node);
+    }
+  }
+  const assignDepth = (arr, depth) => {
+    arr.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    for (const n of arr) {
+      n.depth = depth;
+      assignDepth(n.children, depth + 1);
+    }
+  };
+  assignDepth(roots, 0);
+  return roots;
+}
+
+/** Flatten tree into display rows with depth. */
+export function flattenFolderTree(tree = buildFolderTree()) {
+  const rows = [];
+  const walk = (nodes) => {
+    for (const n of nodes) {
+      rows.push(n);
+      if (n.children?.length) walk(n.children);
+    }
+  };
+  walk(tree);
+  return rows;
+}
+
+/**
+ * Delete a folder and all nested subfolders.
+ * Documents in those folders are moved to folderId null (All documents).
+ */
 export function deleteFolder(id) {
-  saveFolders(getFolders().filter((f) => f.id !== id));
+  const folders = getFolders();
+  const removeIds = new Set([id, ...listDescendantFolderIds(id, folders)]);
+  saveFolders(folders.filter((f) => !removeIds.has(f.id)));
+  const docs = getDocuments();
+  let changed = false;
+  const nextDocs = docs.map((d) => {
+    if (d.folderId && removeIds.has(d.folderId)) {
+      changed = true;
+      return { ...d, folderId: null };
+    }
+    return d;
+  });
+  if (changed) saveDocuments(nextDocs);
+  return [...removeIds];
 }
 
 // ——— Documents (Workspace) ———

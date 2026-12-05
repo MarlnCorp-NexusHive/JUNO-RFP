@@ -25,6 +25,8 @@ export const TRIAL_FEATURE_KEYS = [
   "awardManagement",
   "projectWorkspace",
   "settings",
+  "colorReviews",
+  "goNoGo",
 ];
 
 export function canUseTrialFeatures() {

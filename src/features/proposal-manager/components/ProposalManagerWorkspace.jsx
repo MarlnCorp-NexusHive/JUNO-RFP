@@ -8,6 +8,8 @@ import {
   addFolder,
   updateFolder,
   deleteFolder,
+  flattenFolderTree,
+  buildFolderTree,
   getDocuments,
   addDocument,
   updateDocument,
@@ -28,6 +30,7 @@ import { extractFromFile, extractFromText } from "../services/extractFromDocumen
 import { RFP_DOCUMENT_TYPES, DOCUMENT_TYPE_TO_TAGS } from "../data/documentTypes";
 import {
   FiFolder,
+  FiFolderPlus,
   FiFile,
   FiUpload,
   FiTrash2,
@@ -40,6 +43,8 @@ import {
   FiSearch,
   FiX,
   FiMail,
+  FiChevronRight,
+  FiChevronDown,
 } from "react-icons/fi";
 import { useProposalIssuer } from "./ProposalIssuerContext";
 import { SAMPLE_COMPANIES } from "../data/companyIntelligenceSamples";
@@ -316,9 +321,27 @@ export default function ProposalManagerWorkspace() {
   }, []);
 
   const [selectedFolderId, setSelectedFolderId] = useState(null);
+  const [expandedFolderIds, setExpandedFolderIds] = useState(() => new Set());
   const [documentTypeId, setDocumentTypeId] = useState(() =>
     searchParams.get("grantPursuit") ? "grants" : "solicitation",
   );
+  const folderRows = useMemo(
+    () => flattenFolderTree(buildFolderTree(folders)),
+    [folders],
+  );
+  const visibleFolderRows = useMemo(() => {
+    return folderRows.filter((row) => {
+      if (!row.parentId) return true;
+      // Show if every ancestor is expanded
+      let pid = row.parentId;
+      const byId = new Map(folderRows.map((r) => [r.id, r]));
+      while (pid) {
+        if (!expandedFolderIds.has(pid)) return false;
+        pid = byId.get(pid)?.parentId || null;
+      }
+      return true;
+    });
+  }, [folderRows, expandedFolderIds]);
   useEffect(() => {
     const key = String(searchParams.get("grantPursuit") || "").trim();
     if (key) {
@@ -403,11 +426,13 @@ export default function ProposalManagerWorkspace() {
   const refreshDocs = useCallback(() => setDocuments(getDocuments()));
   const refreshFolders = useCallback(() => setFolders(getFolders()));
 
-  const handleAddFolder = () => {
+  const handleAddFolder = (asSubfolder = Boolean(selectedFolderId)) => {
     const name = newFolderName.trim() || t("proposalManagerWorkspace.newFolderDefault");
-    addFolder(name, selectedFolderId);
+    const parentId = asSubfolder ? selectedFolderId : null;
+    const id = addFolder(name, parentId);
     setNewFolderName("");
     refreshFolders();
+    if (id) setSelectedFolderId(id);
   };
 
   const handleRenameFolder = (id) => {
@@ -421,11 +446,11 @@ export default function ProposalManagerWorkspace() {
   };
 
   const handleDeleteFolder = (id) => {
-    getDocuments().filter((d) => d.folderId === id).forEach((d) => updateDocument(d.id, { folderId: null }));
     deleteFolder(id);
     refreshDocs();
     refreshFolders();
-    if (selectedFolderId === id) setSelectedFolderId(null);
+    const stillThere = getFolders().some((f) => f.id === selectedFolderId);
+    if (!stillThere) setSelectedFolderId(null);
   };
 
   const handleFileSelect = async (e) => {
@@ -508,10 +533,9 @@ export default function ProposalManagerWorkspace() {
   };
 
   const currentDocs =
-    isTrial || selectedFolderId === null
+    selectedFolderId === null
       ? documents
       : documents.filter((d) => d.folderId === selectedFolderId);
-  const rootFolders = folders.filter((f) => !f.parentId);
 
   const docsForWorkspace = useMemo(
     () =>
@@ -1503,76 +1527,129 @@ export default function ProposalManagerWorkspace() {
           )}
         </section>
 
-        <div className={`grid grid-cols-1 gap-6 ${isTrial ? "" : "lg:grid-cols-3"}`}>
-          {/* Folders — demo only; trial uses a flat document list */}
-          {!isTrial && (
-          <section className="bg-white dark:bg-gray-800 rounded-xl shadow border border-gray-200 dark:border-gray-700 p-4">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {/* Folders + subfolders (demo, trial, walkthrough) */}
+          <section className="min-w-0 overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow border border-gray-200 dark:border-gray-700 p-4">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                <FiFolder className="text-indigo-500" /> {t("proposalManagerWorkspace.folders")}
+                <FiFolder className="text-indigo-500 shrink-0" /> {t("proposalManagerWorkspace.folders")}
               </h2>
             </div>
-            <div className="flex gap-2 mb-3">
+            <div className="flex flex-wrap gap-2 mb-3">
               <input
                 type="text"
                 value={newFolderName}
                 onChange={(e) => setNewFolderName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleAddFolder()}
-                placeholder={t("proposalManagerWorkspace.newFolderPlaceholder")}
-                className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3 py-2 text-sm"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleAddFolder(Boolean(selectedFolderId));
+                }}
+                placeholder={
+                  selectedFolderId
+                    ? t("proposalManagerWorkspace.newSubfolderPlaceholder", {
+                        defaultValue: "New subfolder name",
+                      })
+                    : t("proposalManagerWorkspace.newFolderPlaceholder")
+                }
+                className="min-w-[140px] flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3 py-2 text-sm"
               />
               <button
                 type="button"
-                onClick={handleAddFolder}
-                className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium"
+                onClick={() => handleAddFolder(false)}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium"
+                title={t("proposalManagerWorkspace.addRootFolder", { defaultValue: "Add top-level folder" })}
               >
-                {t("proposalManagerWorkspace.add")}
+                <FiFolderPlus size={14} /> {t("proposalManagerWorkspace.add")}
+              </button>
+              <button
+                type="button"
+                disabled={!selectedFolderId}
+                onClick={() => handleAddFolder(true)}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+                title={t("proposalManagerWorkspace.addSubfolder", { defaultValue: "Add subfolder under selected" })}
+              >
+                <FiFolderPlus size={14} /> {t("proposalManagerWorkspace.subfolder", { defaultValue: "Subfolder" })}
               </button>
             </div>
-            <ul className="space-y-1">
-              <li>
+            <ul className="min-w-0 space-y-1 overflow-hidden">
+              <li className="min-w-0">
                 <button
                   type="button"
                   onClick={() => setSelectedFolderId(null)}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${selectedFolderId === null ? "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-200" : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"}`}
+                  className={`flex w-full min-w-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${selectedFolderId === null ? "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-200" : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"}`}
                 >
-                  {t("proposalManagerWorkspace.allDocuments")}
+                  <span className="min-w-0 flex-1 truncate">{t("proposalManagerWorkspace.allDocuments")}</span>
+                  <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                    {documents.length}
+                  </span>
                 </button>
               </li>
-              {folders.map((f) => (
-                <li key={f.id}>
-                  {editingFolderId === f.id ? (
-                    <div className="flex items-center gap-2 px-2 py-1">
-                      <input
-                        type="text"
-                        value={newFolderName || f.name}
-                        onChange={(e) => setNewFolderName(e.target.value)}
-                        className="flex-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-2 py-1 text-sm"
-                      />
-                      <button type="button" onClick={() => handleRenameFolder(f.id)} className="text-green-600 text-sm">{t("proposalManagerWorkspace.save")}</button>
-                      <button type="button" onClick={() => setEditingFolderId(null)} className="text-gray-500 text-sm">{t("proposalManagerWorkspace.cancel")}</button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-1 group">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedFolderId(selectedFolderId === f.id ? null : f.id)}
-                        className={`flex-1 text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${selectedFolderId === f.id ? "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-200" : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"}`}
-                      >
-                        <FiFolder className="text-amber-500 shrink-0" /> {f.name}
-                      </button>
-                      <button type="button" onClick={() => { setEditingFolderId(f.id); setNewFolderName(f.name); }} className="p-1.5 rounded text-gray-400 hover:text-indigo-600 opacity-0 group-hover:opacity-100" title={t("proposalManagerWorkspace.rename")}><FiEdit2 size={14} /></button>
-                      <button type="button" onClick={() => handleDeleteFolder(f.id)} className="p-1.5 rounded text-gray-400 hover:text-red-600 opacity-0 group-hover:opacity-100" title={t("proposalManagerWorkspace.delete")}><FiTrash2 size={14} /></button>
-                    </div>
-                  )}
-                </li>
-              ))}
+              {visibleFolderRows.map((f) => {
+                const hasChildren = (f.children || []).length > 0;
+                const expanded = expandedFolderIds.has(f.id);
+                const itemCount = documents.filter((d) => d.folderId === f.id).length;
+                return (
+                  <li key={f.id} className="min-w-0" style={{ paddingInlineStart: `${Math.min(f.depth, 4) * 10}px` }}>
+                    {editingFolderId === f.id ? (
+                      <div className="flex min-w-0 items-center gap-2 px-2 py-1">
+                        <input
+                          type="text"
+                          value={newFolderName || f.name}
+                          onChange={(e) => setNewFolderName(e.target.value)}
+                          className="min-w-0 flex-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-2 py-1 text-sm"
+                        />
+                        <button type="button" onClick={() => handleRenameFolder(f.id)} className="shrink-0 text-green-600 text-sm">{t("proposalManagerWorkspace.save")}</button>
+                        <button type="button" onClick={() => setEditingFolderId(null)} className="shrink-0 text-gray-500 text-sm">{t("proposalManagerWorkspace.cancel")}</button>
+                      </div>
+                    ) : (
+                      <div className="group flex min-w-0 items-center gap-1">
+                        <button
+                          type="button"
+                          className="shrink-0 p-1 rounded text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 disabled:opacity-30"
+                          disabled={!hasChildren}
+                          onClick={() => {
+                            setExpandedFolderIds((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(f.id)) next.delete(f.id);
+                              else next.add(f.id);
+                              return next;
+                            });
+                          }}
+                          aria-label={expanded ? "Collapse" : "Expand"}
+                        >
+                          {hasChildren ? (expanded ? <FiChevronDown size={14} /> : <FiChevronRight size={14} />) : <span className="inline-block w-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          title={`${f.name} (${itemCount})`}
+                          onClick={() => {
+                            setSelectedFolderId(selectedFolderId === f.id ? null : f.id);
+                            if (hasChildren) {
+                              setExpandedFolderIds((prev) => new Set(prev).add(f.id));
+                            }
+                          }}
+                          className={`min-w-0 flex-1 text-left px-2 py-2 rounded-lg text-sm flex items-start gap-2 ${selectedFolderId === f.id ? "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-200" : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"}`}
+                        >
+                          <FiFolder className={`mt-0.5 shrink-0 ${f.depth ? "text-amber-400" : "text-amber-500"}`} />
+                          <span className="min-w-0 flex-1 break-words whitespace-normal leading-snug">{f.name}</span>
+                          <span
+                            className="mt-0.5 shrink-0 rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-gray-600 dark:bg-gray-700 dark:text-gray-300"
+                            aria-label={`${itemCount} items`}
+                          >
+                            {itemCount}
+                          </span>
+                        </button>
+                        <button type="button" onClick={() => { setEditingFolderId(f.id); setNewFolderName(f.name); }} className="shrink-0 p-1.5 rounded text-gray-400 hover:text-indigo-600 opacity-0 group-hover:opacity-100" title={t("proposalManagerWorkspace.rename")}><FiEdit2 size={14} /></button>
+                        <button type="button" onClick={() => handleDeleteFolder(f.id)} className="shrink-0 p-1.5 rounded text-gray-400 hover:text-red-600 opacity-0 group-hover:opacity-100" title={t("proposalManagerWorkspace.delete")}><FiTrash2 size={14} /></button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </section>
-          )}
 
           {/* Upload + Document list */}
-          <div className={`space-y-4 ${isTrial ? "" : "lg:col-span-2"}`}>
+          <div className="space-y-4 lg:col-span-2">
             <div className="bg-white dark:bg-gray-800 rounded-xl shadow border border-gray-200 dark:border-gray-700 p-4">
               <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
                 <FiUpload className="text-indigo-500" /> {t("proposalManagerWorkspace.uploadDocument")}

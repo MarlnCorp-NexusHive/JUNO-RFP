@@ -1108,6 +1108,40 @@ function LoginPageContent() {
               <button type="submit" disabled={isLoading || !privacyAccepted} className={ctaClass}>
                 {isLoading ? t("auth.signup.loading") : t("auth.signup.submit")}
               </button>
+
+              <div
+                className={`mt-3 rounded-xl px-3.5 py-3 text-[12px] leading-relaxed ${
+                  darkTheme
+                    ? "border border-white/10 bg-[#1A2A3D]/90 text-[#C9D0DB]"
+                    : "border border-[#C5D8EC] bg-[#E8F1FA] text-[#3D5166]"
+                }`}
+              >
+                {isRTL ? (
+                  <>
+                    بالمتابعة، فإنك توافق على{" "}
+                    <Link to="/privacy-policy" className={linkClass}>
+                      سياسة الخصوصية
+                    </Link>
+                    . سيتم تمرير بياناتك الشخصية إلى فريق MARLN CORP حتى نتمكن من التواصل معك بشأن منتجاتنا وإرسال الاستبيانات عبر البريد الإلكتروني. يمكنك إلغاء الاشتراك في أي وقت عبر رابط إلغاء الاشتراك في كل رسالة. يُرجى زيارة{" "}
+                    <Link to="/privacy-policy" className={linkClass}>
+                      إشعار خصوصية MARLN CORP
+                    </Link>{" "}
+                    لمزيد من المعلومات.
+                  </>
+                ) : (
+                  <>
+                    By continuing, you accept our{" "}
+                    <Link to="/privacy-policy" className={linkClass}>
+                      privacy policy
+                    </Link>
+                    . Your personal data will be passed on to MARLN CORP team so we can contact you about our products and send you surveys via e-mail. You can unsubscribe at any time by using the unsubscribe link in each e-mail. Please visit the{" "}
+                    <Link to="/privacy-policy" className={linkClass}>
+                      MARLN CORP Privacy Notice
+                    </Link>{" "}
+                    for more information.
+                  </>
+                )}
+              </div>
             </form>
             <p className={`mt-9 text-center text-[14px] ${muted}`}>
               {t("auth.login.haveAccount")}{" "}

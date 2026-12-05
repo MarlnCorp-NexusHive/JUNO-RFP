@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import {
@@ -9,6 +9,8 @@ import { FiTrendingUp, FiPackage, FiUsers, FiFileText, FiZap, FiX } from "react-
 import { useProposalIssuer } from "./ProposalIssuerContext";
 import { isTrialUserSession } from "../../rfp-collaboration/useTrialCollabT.js";
 import TrialPricingPanel from "./TrialPricingPanel.jsx";
+import SupplierPricingTable, { DEMO_SUPPLIER_LINES } from "./SupplierPricingTable.jsx";
+import { computeLineTotals } from "../services/pricingStore.js";
 
 const laborRates = [
   { role: "Project Manager", rate: 185, loaded: 220, billable: 185 },
@@ -36,10 +38,14 @@ const pricingTrend = [
 ];
 
 export default function ProposalPricingPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { issuer, clearLink } = useProposalIssuer();
   const [activeTab, setActiveTab] = useState("labor");
+  const [supplierLines, setSupplierLines] = useState(() =>
+    DEMO_SUPPLIER_LINES.map((row) => ({ ...row })),
+  );
   const isTrial = isTrialUserSession();
+  const isArabic = String(i18n?.resolvedLanguage || i18n?.language || "").toLowerCase().startsWith("ar");
   const laborData = isTrial ? [] : laborRates;
   const volumeData = isTrial ? [] : costVolumes;
   const trendData = isTrial ? [] : pricingTrend;
@@ -56,8 +62,40 @@ export default function ProposalPricingPage() {
   const tabs = [
     { id: "labor", label: t("proposalManagerPricing.tabs.laborRates") },
     { id: "volumes", label: t("proposalManagerPricing.tabs.costVolumes") },
+    { id: "suppliers", label: t("proposalManagerPricing.tabs.supplierPricing", { defaultValue: "Supplier Pricing" }) },
     { id: "trends", label: t("proposalManagerPricing.tabs.trends") },
   ];
+
+  const demoSupplierHandlers = useMemo(
+    () => ({
+      onAdd: (row) => {
+        const id = `demo-li-${Date.now().toString(36)}`;
+        const computed = computeLineTotals(row);
+        setSupplierLines((prev) => [
+          {
+            id,
+            supplierName: row.supplierName,
+            unitName: row.unitName,
+            unitLabel: row.unitLabel || "/hr",
+            ...computed,
+          },
+          ...prev,
+        ]);
+      },
+      onUpdate: (id, patch) => {
+        setSupplierLines((prev) =>
+          prev.map((row) => {
+            if (row.id !== id) return row;
+            const next = { ...row, ...patch };
+            const computed = computeLineTotals(next);
+            return { ...next, ...computed };
+          }),
+        );
+      },
+      onRemove: (id) => setSupplierLines((prev) => prev.filter((row) => row.id !== id)),
+    }),
+    [],
+  );
 
   if (isTrial) {
     return (
@@ -187,6 +225,20 @@ export default function ProposalPricingPage() {
               </ResponsiveContainer>
             </motion.section>
           </>
+        )}
+
+        {activeTab === "suppliers" && (
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+            <SupplierPricingTable
+              items={supplierLines}
+              currency="USD"
+              editable
+              isArabic={isArabic}
+              onAdd={demoSupplierHandlers.onAdd}
+              onUpdate={demoSupplierHandlers.onUpdate}
+              onRemove={demoSupplierHandlers.onRemove}
+            />
+          </motion.div>
         )}
 
         {activeTab === "trends" && (
