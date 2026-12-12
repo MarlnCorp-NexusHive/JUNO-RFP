@@ -17,6 +17,7 @@ import { parseLocalStorageJson } from "../../../utils/safeStorage.js";
 import { getTrialSession } from "../../../services/trialAuthSession.js";
 import GlobalFloatingCalendar from "./GlobalFloatingCalendar.jsx";
 import GlobalActivityWidget from "../../activity/GlobalActivityWidget.jsx";
+import SageAssistantWidget from "../../assistant/SageAssistantWidget.jsx";
 import LiveAiUsageMeter from "../../settings/LiveAiUsageMeter.jsx";
 import {
   getNavMode,
@@ -131,6 +132,7 @@ export default function ProposalManagerLayout() {
 
         {canAccess("teamCalendar") && <GlobalFloatingCalendar />}
         {canAccess("collaboration") && <GlobalActivityWidget />}
+        {canAccess("sageAi") && <SageAssistantWidget />}
 
         {/* Tour Overlay */}
         <TourOverlay />

@@ -26,7 +26,7 @@ export const PRODUCT_ROUTES = Object.freeze(Object.fromEntries(Object.entries({
   workspace: ["/workspace-document", "/get-tables", "/extract-structured-data"],
   grantDiscovery: ["/grants", "/company-intelligence-remote", "/competitive-intelligence-enrich"],
   sageAi: ["/test-ai", "/generate-answer", "/ask-with-file", "/ask-with-context", "/extract-dates",
-    "/extract-qas", "/structure-rfp-requirements", "/generate-company-profile", "/technical-solution"],
+    "/extract-qas", "/structure-rfp-requirements", "/generate-company-profile", "/technical-solution", "/sage"],
 }).map(([k, paths]) => [k, Object.freeze(paths)])));
 export function isProtectedProductPath(url) {
   const path = String(url || "").split(/[?#]/)[0].toLowerCase();

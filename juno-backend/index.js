@@ -50,6 +50,7 @@ import { registerTechnicalSolutioningRoutes } from "./technicalSolutioningServic
 import { registerCommunicationAiRoutes } from "./communicationAiService.js";
 import { registerPricingAiRoutes } from "./pricingAiService.js";
 import { registerPursuitLifecycleAiRoutes } from "./pursuitLifecycleAiService.js";
+import { registerSageAssistantRoutes } from "./sageAssistant.js";
 import { DOCUMENT_QA_SYSTEM_PROMPT } from "./documentQaPrompt.js";
 import { registerTrialSystem } from "./trial/index.js";
 import { scopedWorkspaceKey } from "./trial/routeEntitlements.js";
@@ -283,6 +284,7 @@ registerTechnicalSolutioningRoutes(app, openai);
 registerCommunicationAiRoutes(app, openai);
 registerPricingAiRoutes(app, openai);
 registerPursuitLifecycleAiRoutes(app, openai);
+registerSageAssistantRoutes(app, openai);
 registerGrantsGovRoutes(app);
 registerAltGrantsRoutes(app);
 registerUsaSpendingRoutes(app);

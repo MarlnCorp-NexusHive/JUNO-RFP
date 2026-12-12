@@ -33,6 +33,7 @@ export default defineConfig(({ mode }) => {
     "/communication/ai": prox(),
     "/pricing/ai": prox(),
     "/pursuit/ai": prox(),
+    "/sage": prox(),
     "/competitive-intelligence-enrich": prox(),
     "/trial": prox(),
     "/billing/checkout": prox(),
