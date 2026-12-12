@@ -1,6 +1,7 @@
 import * as svc from "./collaborationService.js";
 import { activityBus } from "./store.js";
 import { hydrateTrialCollabForTenant } from "./collaborationPersistence.js";
+import { bindAccountSession } from "./subscriptionAccess.js";
 
 export async function login(req, res) {
   try {
@@ -25,6 +26,7 @@ export function trialSession(req, res) {
     });
     svc.hydrateTrialUsersFromWorkspaces();
     const auditors = svc.syncTrialCompanyAuditors(req.tenantId);
+    bindAccountSession(out.token, req);
     res.json({ ...out, auditors });
   } catch (e) {
     svc.handleServiceError(res, e);
@@ -39,6 +41,7 @@ export function trialAuditorSession(req, res) {
       email: req.trialUser?.email,
       name: req.trialUser?.name,
     });
+    bindAccountSession(out.token, req);
     res.json(out);
   } catch (e) {
     svc.handleServiceError(res, e);
@@ -69,7 +72,8 @@ export function syncTrialAuditors(req, res) {
 
 export function listWorkspaces(req, res) {
   try {
-    res.json({ workspaces: svc.listWorkspaces(req.userId) });
+    const workspaces = svc.listWorkspaces(req.userId).filter(w => !req.activeWorkspaceIds || req.activeWorkspaceIds.has(w.id));
+    res.json({ workspaces });
   } catch (e) {
     svc.handleServiceError(res, e);
   }
@@ -77,6 +81,9 @@ export function listWorkspaces(req, res) {
 
 export function createWorkspace(req, res) {
   try {
+    const max = req.entitlements?.limits?.maxWorkspaces;
+    if (Number.isSafeInteger(max) && svc.listWorkspaces(req.userId).length >= max)
+      return res.status(403).json({ code: "workspace_limit", error: "Workspace limit reached", limit: max });
     const out = svc.createWorkspace(req.userId, req.body || {});
     res.status(201).json(out);
   } catch (e) {
@@ -105,6 +112,7 @@ export function assignQuestion(req, res) {
 export function auditorDashboard(req, res) {
   try {
     const out = svc.getAuditorDashboard(req.params.auditorId);
+    if (req.activeWorkspaceIds) out.questions = out.questions.filter(q => req.activeWorkspaceIds.has(q.workspaceId));
     res.json(out);
   } catch (e) {
     svc.handleServiceError(res, e);
@@ -206,6 +214,10 @@ export function logsStream(req, res) {
   };
 
   const safeWrite = (chunk) => {
+    if (req.canStreamWorkspace && !req.canStreamWorkspace(workspaceId)) {
+      res.end();
+      return;
+    }
     if (res.writableEnded || res.destroyed) {
       cleanup();
       return;

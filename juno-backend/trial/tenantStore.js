@@ -3,6 +3,8 @@ import path from "path";
 import { fileURLToPath } from "url";
 import crypto from "crypto";
 import { promisify } from "util";
+import { getSubscription } from "../subscriptionLedger.js";
+import { validSubscription } from "../planPolicy.js";
 import { readJsonSafe, writeJsonAtomic, writeJsonAtomicAsync } from "../utils/atomicFile.js";
 
 const scryptAsync = promisify(crypto.scrypt);
@@ -507,6 +509,13 @@ export function getTenantStatus(tenant) {
   if (tenant.status === "revoked" || tenant.status === "disabled") {
     return { ok: false, code: "tenant_disabled", message: "This trial has been disabled" };
   }
+  const subscription = getSubscription(tenant.id);
+  if (subscription !== null) {
+    if (tenant.walkthrough || isPermanentTenant(tenant)) return { ok: false, code: "demo_billing_conflict", message: "This sample workspace cannot hold a subscription." };
+    return validSubscription(subscription) && (!subscription.tenantId || subscription.tenantId === tenant.id)
+      ? { ok: true }
+      : { ok: false, code: "subscription_inactive", message: "This subscription is not active" };
+  }
   if (isPermanentTenant(tenant)) return { ok: true };
   const ends = Date.parse(tenant.trialEndsAt || "");
   if (Number.isFinite(ends) && Date.now() > ends) {
@@ -553,10 +562,13 @@ export function ensurePermanentWalkthroughAccount() {
   }
   let tenant = user ? (db.tenants || []).find((t) => t.id === user.tenantId) : null;
   let created = false;
+  // Never turn a customer organization into a public demo based on an email/name match.
+  if (user && (!tenant?.walkthrough || !isPermanentTenant(tenant) || getSubscription(tenant.id) !== null))
+    throw new Error("Walkthrough identity conflicts with a non-demo account; resolve it administratively.");
 
   if (!tenant) {
     const existingByName = findTenantByCompanyName(creds.companyName, db);
-    if (existingByName && isPermanentTenant(existingByName)) {
+    if (existingByName?.walkthrough && isPermanentTenant(existingByName) && getSubscription(existingByName.id) === null) {
       tenant = existingByName;
     }
   }
@@ -682,84 +694,31 @@ export function registerTrialSignup({
 
   const existing = db.users.find((u) => String(u.email).toLowerCase() === emailNorm);
   if (existing) {
-    const tenant = db.tenants.find((t) => t.id === existing.tenantId);
-    if (existing.emailVerified || tenant?.status === "active") {
-      const err = new Error("An account with this email already exists. Please sign in.");
-      err.code = "email_taken";
-      throw err;
-    }
-    // Allow re-signup refresh for unverified accounts: update password/name and issue new token
-    const { salt, hash } = hashPassword(password);
-    existing.passwordSalt = salt;
-    existing.passwordHash = hash;
-    existing.name = name;
-    // Only allow renaming a pending tenant if this unverified user is its sole member.
-    if (
-      tenant &&
-      tenant.status === "pending_verification" &&
-      db.users.filter((u) => u.tenantId === tenant.id).length === 1
-    ) {
-      tenant.name = company;
-    }
-
-    db.emailTokens = (db.emailTokens || []).filter((t) => t.userId !== existing.id);
-    const confirmToken = crypto.randomBytes(32).toString("hex");
-    const confirmExpiresAt = new Date(Date.now() + CONFIRM_TOKEN_TTL_MS).toISOString();
-    db.emailTokens.push({
-      token: confirmToken,
-      userId: existing.id,
-      tenantId: existing.tenantId,
-      purpose: "email_confirm",
-      expiresAt: confirmExpiresAt,
-      createdAt: new Date().toISOString(),
-    });
-    saveTrialDb(db);
-    return {
-      tenant,
-      user: publicUser(existing),
-      confirmToken,
-      confirmExpiresAt,
-      refreshed: true,
-    };
+    throw Object.assign(new Error("An account with this email already exists. Sign in or resend confirmation."), { code: "email_taken" });
   }
 
   const now = new Date();
   const days = Number(trialDays) > 0 ? Number(trialDays) : DEFAULT_TRIAL_DAYS;
   const { salt, hash } = hashPassword(password);
 
-  // Same company name → same tenant so teammates share dashboards / uploads / feature data.
-  let tenant = findTenantByCompanyName(company, db);
-  let joinedExisting = false;
-  if (tenant) {
-    if (tenant.status === "revoked" || tenant.status === "disabled") {
-      const err = new Error("This company trial has been disabled");
-      err.code = "tenant_disabled";
-      throw err;
-    }
-    const status = getTenantStatus(tenant);
-    if (!status.ok && status.code === "trial_expired") {
-      const err = new Error("This company trial has expired");
-      err.code = "trial_expired";
-      throw err;
-    }
-    joinedExisting = true;
-  } else {
-    const displayName = canonicalCompanyDisplayName(company);
-    tenant = {
-      id: slugifyTenantId(displayName),
-      name: displayName,
-      status: "pending_verification",
-      // Clock starts when email is confirmed (see confirmTrialEmail / login fallback).
-      trialDays: days,
-      trialStartsAt: null,
-      trialEndsAt: null,
-      aiDailyLimit: aiDailyLimit == null ? null : Number(aiDailyLimit),
-      aiMonthlyLimit: aiMonthlyLimit == null ? null : Number(aiMonthlyLimit),
-      brandLogo: "marln",
-      createdAt: now.toISOString(),
-    };
-    db.tenants.push(tenant);
-  }
+  // A public signup cannot establish membership, including before a trial converts to paid.
+  if (findTenantByCompanyName(company, db))
+    throw Object.assign(new Error("Contact your organization administrator to join this workspace."), { code: "membership_required" });
+  const displayName = canonicalCompanyDisplayName(company);
+  const tenant = {
+    id: slugifyTenantId(displayName),
+    name: displayName,
+    status: "pending_verification",
+    // Clock starts when email is confirmed (see confirmTrialEmail / login fallback).
+    trialDays: days,
+    trialStartsAt: null,
+    trialEndsAt: null,
+    aiDailyLimit: aiDailyLimit == null ? null : Number(aiDailyLimit),
+    aiMonthlyLimit: aiMonthlyLimit == null ? null : Number(aiMonthlyLimit),
+    brandLogo: "marln",
+    createdAt: now.toISOString(),
+  };
+  db.tenants.push(tenant);
 
   const user = {
     id: `u_${crypto.randomBytes(6).toString("hex")}`,
@@ -808,7 +767,7 @@ export function registerTrialSignup({
     confirmToken,
     confirmExpiresAt,
     refreshed: false,
-    joinedExisting,
+    joinedExisting: false,
   };
 }
 
@@ -857,6 +816,10 @@ export function confirmTrialEmail(token) {
     const err = new Error("Account not found for this confirmation link");
     err.code = "user_missing";
     throw err;
+  }
+  if (!user.emailVerified && (getSubscription(tenant.id) !== null || isPermanentTenant(tenant) ||
+      db.users.some(other => other.tenantId === tenant.id && other.id !== user.id))) {
+    throw Object.assign(new Error("Contact your organization administrator to confirm membership."), { code: "membership_required" });
   }
 
   user.emailVerified = true;
@@ -956,7 +919,7 @@ export function resolveSession(token) {
   }
   const user = db.users.find((u) => u.id === session.userId);
   const tenant = db.tenants.find((t) => t.id === session.tenantId);
-  if (!user || !tenant) return null;
+  if (!user || !tenant || user.tenantId !== tenant.id || user.emailVerified === false) return null;
   let dirty = false;
   if (startTrialClockIfNeeded(tenant)) dirty = true;
   // Keep permanent walkthrough sessions from aging out during long demos.
@@ -986,21 +949,25 @@ export function getUsageSnapshot(tenant) {
   const bucket = db.usage[tenant.id] || {};
   const day = Number(bucket[dayKey()] || 0);
   const month = Number(bucket[monthKey()] || 0);
-  // Trials are unmetered — keep counters for observability only.
+  const sub = getSubscription(tenant.id);
+  const limits = validSubscription(sub) ? sub.limits || {} : {};
+  const daily = limits.aiDailyLimit ?? null, monthly = limits.aiMonthlyLimit ?? null;
   return {
     day,
     month,
-    aiDailyLimit: null,
-    aiMonthlyLimit: null,
-    dayRemaining: null,
-    monthRemaining: null,
-    unlimited: true,
+    aiDailyLimit: daily,
+    aiMonthlyLimit: monthly,
+    dayRemaining: daily === null ? null : Math.max(0, daily - day),
+    monthRemaining: monthly === null ? null : Math.max(0, monthly - month),
+    unlimited: daily === null && monthly === null,
   };
 }
 
 /** Trials have no AI call caps (usage is still recorded for observability). */
-export function assertAiQuota(tenant) {
+export function assertAiQuota(tenant, inFlight = 0) {
   const snap = getUsageSnapshot(tenant);
+  if ([snap.dayRemaining, snap.monthRemaining].some(v => v !== null && v <= inFlight))
+    return { ok: false, code: "ai_quota_exceeded", message: "Subscription AI limit reached", usage: snap };
   return { ok: true, usage: snap };
 }
 
@@ -1302,7 +1269,7 @@ export function purgeExpiredTenants({ graceDays = 30 } = {}) {
   const purgeIds = [];
 
   for (const tenant of [...(db.tenants || [])]) {
-    if (!tenant || isPermanentTenant(tenant)) continue;
+    if (!tenant || isPermanentTenant(tenant) || getSubscription(tenant.id) !== null) continue;
     const ends = Date.parse(tenant.trialEndsAt || "");
     if (!Number.isFinite(ends)) continue;
     if (now < ends + graceMs) continue;

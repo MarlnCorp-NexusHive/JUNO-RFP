@@ -41,7 +41,7 @@ npm run dev
 
 Open http://localhost:5173/login.
 
-Optional email (confirmation and password reset). Without these, local signup still works and shows a confirmation link on screen:
+Configure email for signup confirmation and password reset. To test without email on an isolated local server, set both `NODE_ENV=development` and `TRIAL_DEV_EMAIL_LINKS=true` in the backend environment; only then will it return links on screen. Never enable this on a public host.
 
 ```bash
 # juno-backend/.env
@@ -82,7 +82,7 @@ cd juno-backend && npm test
 1. Open http://localhost:5173/login in a private window.
 2. Privacy notice appears at the **top**. **Log in** stays clickable.
 3. **Sign up** stays disabled until the privacy checkbox is checked.
-4. Create an account. If email is not configured, use **Open confirmation link**.
+4. Create an account. Use the emailed link, or **Open confirmation link** in explicit local dev-link mode.
 5. Sign in. You should land on `/app/home`.
 6. Open **Settings**. Use **Download My Data**, **Correct My Name** (the contact name on the page must change), then **Delete My Account & Data**.
 7. Sign in again with that email. Expect **Invalid trial credentials**.
@@ -145,7 +145,7 @@ curl -i -H "Authorization: Bearer $ADMIN_METRICS_TOKEN" https://your-backend/adm
 |--------------|--------|------------|
 | UI loads, login spins or network error | API is down or not on port 3000 | Start `juno-backend` and check `curl http://127.0.0.1:3000/health` |
 | `EADDRINUSE` on 3000 or 5173 | An old process still holds the port | Stop it with the commands in section 5, then start again |
-| Signup says email is not configured | `RESEND_API_KEY` is unset | Use the on-screen confirmation link locally, or set Resend and restart the API |
+| Signup says email is unavailable | `RESEND_API_KEY` is unset | Configure Resend and restart the API, or enable explicit local dev-link mode above. Use resend confirmation for an existing pending signup. |
 | Signup returns `privacy_consent_required` | Request omitted `privacyAccepted: true` | The checkbox must be checked. The API rejects a missing or non-boolean flag |
 | Production browser calls fail CORS | `ALLOWED_ORIGINS` empty or wrong | Set it to the exact frontend origin, including `https` |
 | `/metrics` is open | Not production, or token unset | In production, set `NODE_ENV=production` and `ADMIN_METRICS_TOKEN` |

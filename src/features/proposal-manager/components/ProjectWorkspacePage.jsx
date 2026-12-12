@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -2218,9 +2219,9 @@ function PortfolioView({ tx, projects, tasks, updates, onSelect, onCreate, canCr
               <FiPlus className="h-4 w-4" aria-hidden />
               {tx("createProject", "Create project")}
             </button>
-            <Link to="/app/award-management" className={GRANARY_BTN_SECONDARY}>
+            {canAccess("postAward") && <Link to="/app/award-management" className={GRANARY_BTN_SECONDARY}>
               {tx("openAwards", "Open award management")}
-            </Link>
+            </Link>}
           </div>
         ) : null}
       </section>
@@ -2542,9 +2543,9 @@ export default function ProjectWorkspacePage() {
           <Link to="/app/grant-pipeline" className={GRANARY_BTN_SECONDARY}>
             {tx("openGrantPipeline", "Grant pipeline")}
           </Link>
-          <Link to="/app/award-management" className={GRANARY_BTN_SECONDARY}>
+          {canAccess("postAward") && <Link to="/app/award-management" className={GRANARY_BTN_SECONDARY}>
             {tx("openAwards", "Open award management")}
-          </Link>
+          </Link>}
         </div>
       </header>
 

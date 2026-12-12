@@ -3,6 +3,7 @@ import { eventsByScope } from "../calendar/store.js";
 import { scheduleCalendarPersist } from "../calendar/calendarPersistence.js";
 import { purgeWorkspaceDocumentsMatching } from "../workspaceDocumentService.js";
 import { logger } from "../utils/logger.js";
+import { purgeGrantBriefs } from "../grantBriefService.js";
 
 /**
  * Orchestrated Right-to-Erasure / retention purge across all known stores for a tenant.
@@ -40,6 +41,11 @@ export function purgeTenantSatelliteData(tenantId, reason = "erasure") {
     result.workspaceDocs = purgeWorkspaceDocumentsMatching(id);
   } catch (err) {
     logger.warn("purge_workspace_docs_failed", { tenantId: id, error: err?.message });
+  }
+  try {
+    purgeGrantBriefs(id);
+  } catch (err) {
+    logger.warn("purge_grant_briefs_failed", { tenantId: id, error: err?.message });
   }
 
   logger.info("tenant_satellite_purged", result);

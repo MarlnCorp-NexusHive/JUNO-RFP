@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
@@ -570,7 +571,7 @@ export default function GrantPursuitBriefModal({
             {!readOnly && brief ? (
               <button
                 type="button"
-                disabled={actionBusy === "calendar"}
+                disabled={!canAccess("teamCalendar") || actionBusy === "calendar"}
                 onClick={handleCalendarSync}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
               >

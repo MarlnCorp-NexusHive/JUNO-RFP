@@ -1,21 +1,23 @@
 import { Router } from "express";
 import * as ctrl from "./collaborationController.js";
 import { requireAuth, requireRoles, requireAuditorSelfOrPm } from "./authMiddleware.js";
-import { requireTrialAuth } from "../trial/authMiddleware.js";
+import { meterTrialAi, requireCapability } from "../trial/authMiddleware.js";
+import { authorizeCollabScope, checkWorkspaceSlot, requireWorkspaceManager } from "./subscriptionAccess.js";
 
 const router = Router();
+router.param("workspaceId", checkWorkspaceSlot);
 
 /** Public */
 router.post("/auth/login", ctrl.login);
 /** Trial-only: tenant-scoped PM session (blank slate, not shared demo account) */
-router.post("/auth/trial-session", requireTrialAuth, ctrl.trialSession);
+router.post("/auth/trial-session", requireCapability("collaboration"), requireWorkspaceManager, ctrl.trialSession);
 /** Trial-only: company-scoped reviewer session for a trial teammate */
-router.post("/auth/trial-auditor-session", requireTrialAuth, ctrl.trialAuditorSession);
+router.post("/auth/trial-auditor-session", requireCapability("collaboration"), ctrl.trialAuditorSession);
 /** Trial-only: refresh company reviewer pool from members + Manage Team */
-router.post("/auth/sync-trial-auditors", requireTrialAuth, ctrl.syncTrialAuditors);
+router.post("/auth/sync-trial-auditors", requireCapability("collaboration"), requireWorkspaceManager, ctrl.syncTrialAuditors);
 
 /** Authenticated */
-router.use(requireAuth);
+router.use(requireAuth, authorizeCollabScope);
 
 router.get("/auditors", requireRoles("proposal_manager"), ctrl.listAuditors);
 router.get("/workspaces", requireRoles("proposal_manager"), ctrl.listWorkspaces);
@@ -30,7 +32,7 @@ router.get(
 );
 
 router.post("/save-draft", requireRoles("auditor"), ctrl.saveDraft);
-router.post("/draft-answer-ai", requireRoles("auditor"), ctrl.draftAnswerAi);
+router.post("/draft-answer-ai", requireRoles("auditor"), meterTrialAi, ctrl.draftAnswerAi);
 router.post("/submit-answer", requireRoles("auditor"), ctrl.submitAnswer);
 
 router.post("/review-answer", requireRoles("proposal_manager"), ctrl.reviewAnswer);

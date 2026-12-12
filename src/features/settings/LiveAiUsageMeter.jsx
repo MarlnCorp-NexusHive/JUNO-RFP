@@ -110,14 +110,13 @@ export default function LiveAiUsageMeter() {
             ) : (
               <>
                 <b className="text-gray-900 dark:text-white">{fmtTok(state.tokens)}</b>
-                {" / "}
-                {fmtTok(state.allow)}
-                <span className={`ml-2 font-semibold ${t.text}`}>{Math.round(state.pct)}%</span>
+                {state.sample && <> / {fmtTok(state.allow)}
+                  <span className={`ml-2 font-semibold ${t.text}`}>{Math.round(state.pct)}%</span></>}
               </>
             )}
           </span>
         </div>
-        {state ? (
+        {state?.sample ? (
           <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
             <div
               className={`h-full rounded-full transition-all duration-500 ${t.bar}`}
@@ -127,12 +126,12 @@ export default function LiveAiUsageMeter() {
         ) : null}
         {state ? (
           <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-gray-500 dark:text-gray-400">
-            <span className={t.text}>{t.label}</span>
+            {state.sample && <span className={t.text}>Sample · {t.label}</span>}
             <span>{state.calls} AI calls</span>
-            <span>{usd(state.cost)} spent{state.cap ? ` of ${usd(state.cap)} cap` : ""}</span>
+            <span>{usd(state.cost)} estimated cost{state.cap ? ` of ${usd(state.cap)} cap` : ""}</span>
             {state.blocked ? (
               <span className="font-semibold text-red-600 dark:text-red-400">
-                {state.blocked === "cap" ? "Monthly spend cap reached" : "Monthly allowance used up"}
+                {state.blocked === "request_limit" ? "Subscription request limit reached" : "Sample limit reached"}
               </span>
             ) : null}
           </div>

@@ -1,4 +1,4 @@
-import { clearTrialSession } from "./trialAuthSession.js";
+import { clearTrialSession, getTrialSession } from "./trialAuthSession.js";
 
 /**
  * Single-tab session & timeout manager.
@@ -193,6 +193,10 @@ export function validateTabSession(now = Date.now()) {
     return { valid: false, reason: "another_tab" };
   }
 
+  if (currentUser.isTrialUser && !getTrialSession()) {
+    return { valid: false, reason: "session_expired", session };
+  }
+
   if (typeof session.expiresAt === "number" && now >= session.expiresAt) {
     return { valid: false, reason: "session_expired", session };
   }
@@ -224,6 +228,13 @@ export function endTabSession({ clearSharedAuth = true, broadcast = false } = {}
   removeKey(window.sessionStorage, TAB_SESSION_KEY);
 
   if (clearSharedAuth && ownsLock) {
+    const token = getTrialSession()?.token;
+    if (token) {
+      // Revoke the parent of any collaboration tokens. Local sign-out must also
+      // complete when offline; never await a network request before dropping state.
+      const base = import.meta.env.DEV ? "" : (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(/\/$/, "");
+      void fetch(`${base}/trial/auth/logout`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, keepalive: true }).catch(() => {});
+    }
     removeKey(window.localStorage, "rbac_current_user");
     removeKey(window.localStorage, ACTIVE_TAB_LOCK_KEY);
     clearTrialSession();

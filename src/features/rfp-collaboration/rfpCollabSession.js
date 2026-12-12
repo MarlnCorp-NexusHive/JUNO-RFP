@@ -1,5 +1,8 @@
 import { rfpCollab } from "../../services/rfpCollabApi.js";
 import { getTrialSession } from "../../services/trialAuthSession.js";
+import { scopedStorageKey } from "../../services/tenantScopedStorage.js";
+import { canAccess } from "../../services/entitlements.js";
+import { normalizeRole } from "../../../juno-backend/planPolicy.js";
 import { isProjectTeamName } from "../../utils/projectTeam.js";
 
 const KEY = "juno_rfp_collab_session";
@@ -58,6 +61,7 @@ function withSignedUpIdentity(user) {
 /** Matches main JUNO login (LoginPage → rbac_current_user). */
 export function isMainAppRfpAuditor() {
   try {
+    if (getTrialSession()) return canAccess("collaboration") && !isMainAppProposalManager();
     const u = readRbacUser();
     return u?.team === RFP_COLLAB_TEAM && isRfpTeamMemberRole(u?.role);
   } catch {
@@ -108,6 +112,9 @@ export async function ensureRbacAuditorCollabSession() {
 
 export function isMainAppProposalManager() {
   try {
+    const account = getTrialSession();
+    if (account) return canAccess("collaboration") &&
+      ["proposal manager", "owner", "admin", "administrator", "project manager"].includes(normalizeRole(account.user?.role));
     const u = readRbacUser();
     return isProjectTeamName(u?.team) && u?.role === PM_ROLE;
   } catch {
@@ -163,13 +170,13 @@ export async function ensureProposalManagerCollabSession() {
 
 export function loadCollabSession() {
   try {
-    const raw = sessionStorage.getItem(KEY);
+    const raw = sessionStorage.getItem(scopedStorageKey(KEY));
     if (!raw) return null;
     const o = JSON.parse(raw);
     if (!o?.token || !o?.user) return null;
     const user = withSignedUpIdentity(o.user);
     if (user !== o.user) {
-      sessionStorage.setItem(KEY, JSON.stringify({ token: o.token, user }));
+      sessionStorage.setItem(scopedStorageKey(KEY), JSON.stringify({ token: o.token, user }));
     }
     return { token: o.token, user };
   } catch {
@@ -178,9 +185,9 @@ export function loadCollabSession() {
 }
 
 export function saveCollabSession(token, user) {
-  sessionStorage.setItem(KEY, JSON.stringify({ token, user: withSignedUpIdentity(user) }));
+  sessionStorage.setItem(scopedStorageKey(KEY), JSON.stringify({ token, user: withSignedUpIdentity(user) }));
 }
 
 export function clearCollabSession() {
-  sessionStorage.removeItem(KEY);
+  sessionStorage.removeItem(scopedStorageKey(KEY));
 }

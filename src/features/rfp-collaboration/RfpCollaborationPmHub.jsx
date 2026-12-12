@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FiPlus, FiRefreshCw, FiUsers } from "react-icons/fi";
 import { rfpCollab } from "../../services/rfpCollabApi.js";
+import { canCreateWorkspace } from "../../services/entitlements.js";
 import { structureRfpRequirementsWithAi } from "../../services/api.js";
 import {
   ensureProposalManagerCollabSession,
@@ -26,6 +27,8 @@ export default function RfpCollaborationPmHub() {
   const [loginError, setLoginError] = useState("");
   const [busy, setBusy] = useState(false);
   const [workspaces, setWorkspaces] = useState([]);
+  const [workspaceCountKnown, setWorkspaceCountKnown] = useState(false);
+  const mayCreate = canCreateWorkspace(workspaceCountKnown ? workspaces.length : null);
   const [listError, setListError] = useState("");
 
   const [showCreate, setShowCreate] = useState(false);
@@ -41,7 +44,9 @@ export default function RfpCollaborationPmHub() {
     try {
       const { data } = await rfpCollab.listWorkspaces(s.token);
       setWorkspaces(data.workspaces || []);
+      setWorkspaceCountKnown(Array.isArray(data.workspaces));
     } catch (e) {
+      setWorkspaceCountKnown(false);
       setListError(e?.response?.data?.error || e.message);
     }
   }, []);
@@ -123,6 +128,7 @@ export default function RfpCollaborationPmHub() {
 
   const createWorkspace = async (e) => {
     e.preventDefault();
+    if (!mayCreate) return;
     const s = loadCollabSession();
     if (!s?.token) return;
     const questions = rows
@@ -299,6 +305,8 @@ export default function RfpCollaborationPmHub() {
           <button
             type="button"
             onClick={() => setShowCreate(true)}
+            disabled={!mayCreate}
+            title={!mayCreate ? "Workspace limit reached or unavailable for your account" : undefined}
             className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium"
           >
             <FiPlus className="w-4 h-4" />

@@ -1,4 +1,5 @@
 import { store, generateId, activityBus, issueCollabToken } from "./store.js";
+import { createHash } from "node:crypto";
 import { seedQuarterlyItems } from "./seedData.js";
 import { scheduleCollaborationPersist, persistCollaborationProgressNow } from "./collaborationPersistence.js";
 import { listUsersForTenant } from "../trial/tenantStore.js";
@@ -171,7 +172,10 @@ export function ensureTrialAuditor({ tenantId, email, name } = {}) {
   if (em.startsWith("trial-pm-") && em.endsWith("@juno.local")) {
     return null;
   }
-  const slug = emailSlug(em);
+  let slug = emailSlug(em);
+  const legacy = store.usersById.get(`user_aud_trial_${safe}_${slug}`);
+  if (legacy && emailKey(legacy.email) !== em)
+    slug += `_${createHash("sha256").update(em).digest("hex").slice(0, 20)}`;
   const id = `user_aud_trial_${safe}_${slug}`;
   const localEmail = `trial-aud-${safe}-${slug}@juno.local`;
   let u = store.usersById.get(id);

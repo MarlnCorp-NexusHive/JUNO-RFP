@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 import { scopedStorageKey, isScopedStorageEventKey } from "../../../services/tenantScopedStorage.js";
 import {
   canUseTrialFeatures,
@@ -146,7 +147,7 @@ function resolveAssigneeFields(input, members = []) {
 
 /** Push or remove an assignment deadline on the shared tenant calendar. */
 export async function syncAssignmentDeadlineToCalendar(item, present) {
-  if (!canUseTrialFeatures() || !item?.id) return;
+  if (!canAccess("teamCalendar") || !canUseTrialFeatures() || !item?.id) return;
   const eventId = assignmentEventId(item.id);
   if (!present) {
     try {

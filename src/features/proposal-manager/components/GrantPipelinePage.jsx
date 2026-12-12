@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FiArrowRight, FiPlus, FiTrash2 } from "react-icons/fi";
@@ -8,7 +9,7 @@ import { getTrialSession } from "../../../services/trialAuthSession.js";
 import { isTrialUserSession } from "../../rfp-collaboration/useTrialCollabT.js";
 import { DEMO_PW_PEOPLE } from "../data/projectWorkspaceDemoData.js";
 import { formatUsdCompact, formatUsdFull } from "../services/grantPulse.js";
-import { addProject } from "../services/projectWorkspaceStore.js";
+import { convertAwardToProject } from "../../../services/trialFeatureApi.js";
 import {
   PIPELINE_STAGES,
   STAGE_BY_ID,
@@ -56,11 +57,6 @@ function initialsOf(name) {
   if (!parts.length) return "?";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
-function todayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function addDaysIso(days) {
@@ -113,6 +109,8 @@ export default function GrantPipelinePage() {
   const [hydrating, setHydrating] = useState(!demoMode);
   const [dragOverStage, setDragOverStage] = useState("");
   const [showAdd, setShowAdd] = useState(false);
+  const [converting, setConverting] = useState(false);
+  const [conversionError, setConversionError] = useState("");
 
   // Add form state
   const [name, setName] = useState("");
@@ -189,22 +187,16 @@ export default function GrantPipelinePage() {
     actions.update(id, patch);
   };
 
-  const handleCreateProjectFromAward = (item) => {
-    if (!demoMode && !item.pid) {
-      const created = addProject({
-        name: item.name,
-        funder: item.funder,
-        kind: "Award",
-        amount: item.awd || item.req || 0,
-        start: todayIso(),
-        end: addDaysIso(365),
-        pm: myName || "Me",
-      }).created;
-      if (created?.id) {
-        actions.update(item.id, { pid: created.id });
-      }
-    }
-    navigate("/app/project-workspace");
+  const handleCreateProjectFromAward = async (item) => {
+    if (converting || !canAccess("postAward") || !canAccess("projectWorkspace")) return;
+    setConverting(true);
+    setConversionError("");
+    try {
+      if (!demoMode) await convertAwardToProject(item.id);
+      navigate("/app/project-workspace");
+    } catch (error) {
+      setConversionError(error.response?.data?.error || error.message);
+    } finally { setConverting(false); }
   };
 
   const handleAddSubmit = (e) => {
@@ -302,13 +294,14 @@ export default function GrantPipelinePage() {
             <FiPlus className="h-4 w-4" aria-hidden />
             {isAr ? "إضافة فرصة" : "Add opportunity"}
           </button>
-          <Link to="/app/project-workspace" className={GRANARY_BTN_SECONDARY}>
+          {canAccess("projectWorkspace") && <Link to="/app/project-workspace" className={GRANARY_BTN_SECONDARY}>
             {isAr ? "فتح مساحة عمل المشروع" : "Open project workspace"}
-          </Link>
+          </Link>}
         </div>
       </header>
 
       {hydrating ? <p className="text-sm text-slate-500">{isAr ? "جارٍ التحميل…" : "Loading…"}</p> : null}
+      {conversionError && <p role="alert">{conversionError}</p>}
 
       {showAdd ? (
         <form
@@ -599,7 +592,7 @@ export default function GrantPipelinePage() {
                         ))}
                       </select>
 
-                      {g.pid ? (
+                      {!canAccess("projectWorkspace") ? null : g.pid ? (
                         <Link
                           to="/app/project-workspace"
                           className="inline-flex w-full items-center justify-center gap-1 rounded-md border border-[#D8E0EA] px-2 py-1 text-[11px] font-semibold text-[#3D4F66] hover:bg-[#F0F3F7] dark:border-[#2A3548] dark:text-[#B8C5D6] dark:hover:bg-[#151D2A]"
@@ -607,10 +600,11 @@ export default function GrantPipelinePage() {
                           {isAr ? "فتح المشروع" : "Open project"}
                           <FiArrowRight className="h-3 w-3" aria-hidden />
                         </Link>
-                      ) : st.id === "awarded" ? (
+                      ) : st.id === "awarded" && canAccess("postAward") ? (
                         <button
                           type="button"
                           onClick={() => handleCreateProjectFromAward(g)}
+                          disabled={converting}
                           className="inline-flex w-full items-center justify-center gap-1 rounded-md bg-[#3D4F66] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#2F3E52] dark:bg-[#8FA3B8] dark:text-[#0B1017]"
                         >
                           {isAr ? "إنشاء مشروع من المنحة" : "Create project from award"}

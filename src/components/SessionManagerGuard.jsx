@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import AccountAccessBoundary from "./AccountAccessBoundary.jsx";
 import {
   IDLE_TIMEOUT_MS,
   IDLE_WARNING_BEFORE_MS,
@@ -213,7 +214,9 @@ export default function SessionManagerGuard({ children }) {
 
   return (
     <>
-      {children}
+      {publicRoute && !/^\/collaboration(?:\/|$)/i.test(location.pathname)
+        ? children
+        : <AccountAccessBoundary pathname={location.pathname}>{children}</AccountAccessBoundary>}
 
       {!publicRoute && warning && (
         <div

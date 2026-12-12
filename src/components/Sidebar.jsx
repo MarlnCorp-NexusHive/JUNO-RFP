@@ -5,7 +5,6 @@ import { useLocalization } from "../hooks/useLocalization";
 import SidebarLanguageSwitcher from "./localization/SidebarLanguageSwitcher";
 import SmartTourButton from '../components/tours/SmartTourButton';
 import ThemeToggleButton from './ui/ThemeToggleButton';
-import { clearTrialSession } from '../services/trialAuthSession.js';
 import { endTabSession } from '../services/tabSessionManager.js';
 import marlnLogo from "../assets/MARLN logo.png";
 
@@ -39,7 +38,6 @@ export default function Sidebar({ features, userLabel }) {
   }, [darkTheme]);
 
   const handleLogout = () => {
-    clearTrialSession();
     endTabSession({ clearSharedAuth: true, broadcast: true });
     navigate("/login", { replace: true });
   };

@@ -1,6 +1,8 @@
+import { canAccess, isAccountSession, requireAccess } from "../../../services/entitlements.js";
 import { scopedStorageKey, isScopedStorageEventKey } from "../../../services/tenantScopedStorage.js";
 import {
   canUseTrialFeatures,
+  decideColorReview,
   loadTrialFeatureData,
   persistTrialFeatureData,
 } from "../../../services/trialFeatureApi.js";
@@ -221,6 +223,7 @@ export function normalizePursuit(raw = {}) {
     raw.approval && typeof raw.approval === "object" && raw.approval.by
       ? {
           by: String(raw.approval.by).trim(),
+          ...(raw.approval.userId ? { userId: raw.approval.userId } : {}),
           at: String(raw.approval.at || "").slice(0, 10) || offIso(0),
           note: String(raw.approval.note || "").trim(),
         }
@@ -260,6 +263,7 @@ function storageKey() {
 }
 
 function readRaw() {
+  if (isAccountSession() && !canAccess("colorReviews")) return { pursuits: [] };
   try {
     const raw = localStorage.getItem(storageKey());
     if (!raw) return { pursuits: [] };
@@ -275,6 +279,7 @@ async function persistCompanyWide(blob) {
 }
 
 function writeRaw(blob) {
+  if (isAccountSession()) requireAccess("colorReviews");
   const next = normalizeBlob(blob);
   try {
     localStorage.setItem(storageKey(), JSON.stringify(next));
@@ -724,6 +729,7 @@ export function updateFinding(pursuitId, itemId, patch = {}) {
 }
 
 export function approvePursuit(pursuitId, { by, note } = {}) {
+  if (canUseTrialFeatures()) return applyServerDecision(pursuitId, "signoff");
   return updatePursuitInStore(pursuitId, (p) => {
     if (!canApprovePursuit(p)) return p;
     const approver = String(by || p.team.approver || "").trim();
@@ -737,11 +743,21 @@ export function approvePursuit(pursuitId, { by, note } = {}) {
 }
 
 export function withdrawApproval(pursuitId) {
+  if (canUseTrialFeatures()) return applyServerDecision(pursuitId, "withdraw");
   return updatePursuitInStore(pursuitId, (p) => ({
     ...p,
     approval: null,
     locked: false,
   }));
+}
+
+async function applyServerDecision(pursuitId, action) {
+  const key = storageKey();
+  const remote = await decideColorReview(pursuitId, action);
+  if (key !== storageKey()) return;
+  const next = normalizeBlob(remote);
+  localStorage.setItem(key, JSON.stringify(next));
+  window.dispatchEvent(new CustomEvent(COLOR_REVIEWS_CHANGED_EVENT, { detail: next }));
 }
 
 /** Demo-mode mutations stay in-memory via a session cache so UI can still interact. */

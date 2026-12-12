@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { requireTrialAuth } from "./authMiddleware.js";
+import { requireTrialAuth, userEntitlements } from "./authMiddleware.js";
+import { FEATURE_CAPABILITIES, hasCapability } from "../planPolicy.js";
 import {
   buildTrialConfirmUrl,
   buildPasswordResetUrl,
@@ -36,14 +37,17 @@ import { appendPrivacyAudit } from "../privacy/privacyAuditLog.js";
 
 const router = Router();
 
+// Returning a confirmation/reset secret defeats mailbox verification on a hosted backend.
+const devLinksEnabled = () => ["development", "test"].includes(process.env.NODE_ENV) &&
+  process.env.TRIAL_DEV_EMAIL_LINKS === "true";
+
 async function deliverConfirmation({ email, name, confirmToken }) {
   const confirmUrl = buildTrialConfirmUrl(confirmToken);
   if (isEmailConfigured()) {
     await sendTrialConfirmationEmail({ to: email, name, confirmUrl });
     return { emailed: true, confirmUrl: null };
   }
-  // Dev fallback: no Resend key — log link so local testing still works
-  console.warn("[trial] RESEND_API_KEY missing — confirmation link (dev only):", confirmUrl);
+  if (!devLinksEnabled()) throw Object.assign(new Error("Confirmation email is unavailable. Please try again later."), { code: "email_unavailable" });
   return { emailed: false, confirmUrl };
 }
 
@@ -119,9 +123,9 @@ router.post("/signup", async (req, res) => {
   } catch (err) {
     const code = err.code || "signup_failed";
     const status =
-      code === "email_taken"
+      code === "email_unavailable" ? 503 : code === "email_taken"
         ? 409
-        : code === "trial_expired" || code === "tenant_disabled"
+        : code === "trial_expired" || code === "tenant_disabled" || code === "membership_required"
           ? 403
         : code === "privacy_consent_required" ||
             code === "missing_name" ||
@@ -152,7 +156,9 @@ function respondConfirmError(res, err, label) {
   const status =
     code === "missing_token" || code === "invalid_token" || code === "token_expired"
       ? 400
-      : code === "user_missing"
+      : code === "membership_required"
+        ? 403
+        : code === "user_missing"
         ? 404
         : 500;
   if (status >= 500) console.error(`[trial] ${label} error:`, err);
@@ -198,7 +204,7 @@ router.post("/resend-confirmation", async (req, res) => {
   } catch (err) {
     const code = err.code || "resend_failed";
     const status =
-      code === "invalid_credentials"
+      code === "email_unavailable" ? 503 : code === "invalid_credentials"
         ? 401
         : code === "already_verified"
           ? 400
@@ -209,6 +215,7 @@ router.post("/resend-confirmation", async (req, res) => {
 });
 
 router.post("/login", async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
   try {
     const email = String(req.body?.email || req.body?.username || "").trim().toLowerCase();
     const password = String(req.body?.password || "");
@@ -244,11 +251,13 @@ router.post("/login", async (req, res) => {
 
     const { token, expiresAt } = createSession(user, tenantFresh);
     const usage = getUsageSnapshot(tenantFresh);
+    const entitlements = userEntitlements(user, tenantFresh);
 
     return res.json({
       token,
       expiresAt,
-      user: publicUser(user),
+      user: { ...publicUser(user), entitlements },
+      entitlements,
       tenant: publicTenant(tenantFresh),
       usage,
     });
@@ -270,6 +279,7 @@ router.get("/me", (req, res) => {
   }
   return res.json({
     user: req.trialUser,
+    entitlements: req.entitlements,
     tenant: publicTenant(req.trialTenantFull),
     usage: getUsageSnapshot(req.trialTenantFull),
   });
@@ -356,6 +366,9 @@ router.post("/forgot-password", async (req, res) => {
     const email = String(req.body?.email || "").trim().toLowerCase();
     if (!email) {
       return res.status(400).json({ error: "Email is required", code: "invalid_email" });
+    }
+    if (!isEmailConfigured() && !devLinksEnabled()) {
+      return res.status(503).json({ code: "email_unavailable", error: "Password recovery email is unavailable." });
     }
     const issued = createPasswordResetToken(email);
     if (issued.issued && isEmailConfigured()) {
@@ -445,7 +458,7 @@ router.patch("/profile", requireTrialAuth, (req, res) => {
       userAgent: String(req.headers["user-agent"] || ""),
       requestId: req.requestId,
     });
-    return res.json({ ok: true, user: result.user });
+    return res.json({ ok: true, user: { ...result.user, entitlements: req.entitlements } });
   } catch (err) {
     const code = err.code || "profile_update_failed";
     const status = code === "missing_name" ? 400 : code === "user_missing" ? 404 : 500;
@@ -467,8 +480,10 @@ router.get("/export-my-data", requireTrialAuth, (req, res) => {
       jurisdictions: ["GDPR", "CCPA/CPRA", "PDPL", "PIPEDA"],
       user: publicUser(req.trialUser),
       tenant: publicTenant(tenant),
-      usage: getUsageSnapshot(req.tenantId),
-      features: exportAllTenantFeatures(req.tenantId),
+      usage: getUsageSnapshot(tenant),
+      features: Object.fromEntries(Object.entries(exportAllTenantFeatures(req.tenantId))
+        .filter(([key]) => hasCapability(req.entitlements, FEATURE_CAPABILITIES[key]) &&
+          key !== "teamCollab")),
     };
     res.setHeader("Content-Disposition", `attachment; filename="juno-rfp-my-data-${req.trialUser.id}.json"`);
     res.setHeader("Content-Type", "application/json; charset=utf-8");

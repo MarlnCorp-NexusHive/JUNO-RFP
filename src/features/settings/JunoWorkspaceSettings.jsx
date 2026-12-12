@@ -29,6 +29,14 @@ import {
   usd,
 } from "./aiSettingsStore.js";
 import { barsSVG, donutSVG, hstackSVG, meterSVG } from "./settingsCharts.js";
+import {
+  DEFAULT_PAYMENT_METHOD,
+  isStubMethod,
+  listPaymentMethodsForApp,
+  normalizePaymentMethodId,
+} from "./paymentMethods.js";
+import PaymentMethodMark from "./PaymentMethodMark.jsx";
+import OrganizationCheckout from "./OrganizationCheckout.jsx";
 
 const TABS = [
   ["usage", "AI usage & limits"],
@@ -93,6 +101,7 @@ export default function JunoWorkspaceSettings() {
   const [tab, setTab] = useState("usage");
   const [toast, setToast] = useState("");
   const saveTimerRef = useRef(null);
+  useEffect(() => () => window.clearTimeout(saveTimerRef.current), []);
 
   const TODAY = todayISO();
 
@@ -187,18 +196,58 @@ export default function JunoWorkspaceSettings() {
   };
 
   /** All Settings subpages shown for every role. */
-  const tabs = TABS;
+  const tabs = isTrial ? TABS.filter(([k]) => !["provider", "admin"].includes(k)) : TABS;
 
   const st = useMemo(() => aiState(cfg, log, wsId), [cfg, log, wsId]);
   const wsCfg = cfg.ws?.[wsId] || { plan: "pro", topup: 0, cap: 250 };
+  const accountPlan = trialSession?.entitlements?.plan;
+  const planLabel = isTrial
+    ? ({ team: "Team", professional: "Professional", enterprise_pro: "Enterprise Pro", custom: "Custom", trial: "Trial", walkthrough: "Walkthrough" }[accountPlan] || "Unavailable")
+    : (PLAN_AI[wsCfg.plan] || PLAN_AI.pro).n;
+  const paymentMethods = useMemo(() => listPaymentMethodsForApp(), []);
+  const selectedPaymentMethod = normalizePaymentMethodId(
+    wsCfg.paymentMethod || DEFAULT_PAYMENT_METHOD,
+  );
 
-  const onTopup = () => {
+  const ensureLivePaymentMethod = (methodId) => {
+    const id = normalizePaymentMethodId(methodId);
+    if (!isStubMethod(id)) return id;
+    showToast(
+      `${paymentMethods.find((m) => m.id === id)?.label || "That method"} isn’t connected yet — using Stripe for this demo.`,
+    );
+    return DEFAULT_PAYMENT_METHOD;
+  };
+
+  const onSetPaymentMethod = (methodId) => {
+    const id = normalizePaymentMethodId(methodId);
     const currentWsCfg = cfg.ws?.[wsId] || { plan: "pro", topup: 0, cap: 250 };
     const next = {
       ...cfg,
       ws: {
         ...cfg.ws,
-        [wsId]: { ...currentWsCfg, topup: (currentWsCfg.topup || 0) + TOPUP.tokens },
+        [wsId]: { ...currentWsCfg, paymentMethod: id },
+      },
+    };
+    persist(next);
+    if (isStubMethod(id)) {
+      showToast(
+        `${paymentMethods.find((m) => m.id === id)?.label || "That method"} isn’t live yet. Stripe / Apple Pay / Visa work in production.`,
+      );
+    }
+  };
+
+  const onTopup = () => {
+    const liveMethod = ensureLivePaymentMethod(selectedPaymentMethod);
+    const currentWsCfg = cfg.ws?.[wsId] || { plan: "pro", topup: 0, cap: 250 };
+    const next = {
+      ...cfg,
+      ws: {
+        ...cfg.ws,
+        [wsId]: {
+          ...currentWsCfg,
+          paymentMethod: liveMethod,
+          topup: (currentWsCfg.topup || 0) + TOPUP.tokens,
+        },
       },
     };
     const k = `${wsId}|${monthKey()}`;
@@ -214,10 +263,14 @@ export default function JunoWorkspaceSettings() {
   };
 
   const onSetPlan = (plan) => {
+    const liveMethod = ensureLivePaymentMethod(selectedPaymentMethod);
     const currentWsCfg = cfg.ws?.[wsId] || { plan: "pro", topup: 0, cap: 250 };
     const next = {
       ...cfg,
-      ws: { ...cfg.ws, [wsId]: { ...currentWsCfg, plan } },
+      ws: {
+        ...cfg.ws,
+        [wsId]: { ...currentWsCfg, paymentMethod: liveMethod, plan },
+      },
     };
     persist(next);
     showToast(`Plan changed to ${PLAN_AI[plan].n}`);
@@ -239,7 +292,7 @@ export default function JunoWorkspaceSettings() {
 
   const clearBrowser = async () => {
     const prompt = isTrial
-      ? "Reset this workspace’s Settings and AI usage statistics back to zero for all users in your organization?"
+      ? "Reset workspace settings for your organization? Recorded AI usage is retained."
       : "Clear this browser’s saved Settings AI usage data?";
     if (!window.confirm(prompt)) return;
     if (isTrial) {
@@ -247,7 +300,7 @@ export default function JunoWorkspaceSettings() {
         const res = await resetTrialSettings();
         if (res?.data?.cfg) setCfg(res.data.cfg);
         if (Array.isArray(res?.data?.log)) setLog(res.data.log);
-        showToast("Workspace settings and AI usage reset");
+        showToast("Workspace settings reset; usage retained");
       } catch {
         showToast("Could not reset workspace settings");
       }
@@ -314,7 +367,7 @@ export default function JunoWorkspaceSettings() {
               {fmtTok(st.tok)}
             </strong>
             <em>
-              of {fmtTok(st.allow)} ({Math.round(st.pct)}%)
+              {isTrial ? "Recorded usage" : `of ${fmtTok(st.allow)} (${Math.round(st.pct)}%)`}
             </em>
           </div>
           <div className="card-box kpi">
@@ -322,7 +375,7 @@ export default function JunoWorkspaceSettings() {
             <strong className="tnum" style={{ color: proj > st.allow ? "var(--warn)" : "inherit" }}>
               {fmtTok(proj)}
             </strong>
-            <em>{proj > st.allow ? "Over allowance at this pace" : "Within allowance"}</em>
+            <em>{isTrial ? "Estimate based on usage to date" : proj > st.allow ? "Over allowance at this pace" : "Within allowance"}</em>
           </div>
           <div className="card-box kpi">
             <small>AI requests</small>
@@ -330,18 +383,22 @@ export default function JunoWorkspaceSettings() {
             <em>This month</em>
           </div>
           <div className="card-box kpi">
-            <small>Allowance resets</small>
+            <small>{isTrial ? "Next reporting month" : "Allowance resets"}</small>
             <strong className="tnum" style={{ fontSize: 20 }}>
               {reset.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
             </strong>
             <em>
-              {(PLAN_AI[wsCfg.plan] || PLAN_AI.pro).n} plan
-              {wsCfg.topup ? ` + ${fmtTok(wsCfg.topup)} top-up` : ""}
+              {planLabel} plan
+              {!isTrial && wsCfg.topup ? ` + ${fmtTok(wsCfg.topup)} top-up` : ""}
             </em>
           </div>
         </div>
 
-        <section className="card-box" style={{ padding: "18px 20px" }}>
+        {isTrial ? <section className="card-box" style={{ padding: 18 }}>
+          <h2 className="sec-title">Contracted AI request limits</h2>
+          <p>Daily: {trialSession?.entitlements?.limits?.aiDailyLimit ?? "Not specified"} · Monthly: {trialSession?.entitlements?.limits?.aiMonthlyLimit ?? "Not specified"}.
+            {" "}Usage estimates are not invoices. Contact your organization administrator to change your agreement.</p>
+        </section> : <section className="card-box" style={{ padding: "18px 20px" }}>
           <div
             style={{
               display: "flex",
@@ -360,7 +417,7 @@ export default function JunoWorkspaceSettings() {
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button type="button" className="btn" onClick={() => setTab("billing")}>
-                Change plan
+                {isTrial ? "View plan" : "Change plan"}
               </button>
               <button type="button" className="btn primary" onClick={onTopup}>
                 <FiPlus aria-hidden />
@@ -410,7 +467,7 @@ export default function JunoWorkspaceSettings() {
               Alerts go to workspace admins: {adminNames}.
             </span>
           </div>
-        </section>
+        </section>}
 
         <div className="two" style={{ marginTop: 16 }}>
           <section className="card-box">
@@ -651,10 +708,88 @@ export default function JunoWorkspaceSettings() {
   );
 
   /* ---------- Billing ---------- */
-  const billingPanel = () => (
+  const billingPanel = () => isTrial ? (
+    <section className="card-box" style={{ padding: 18 }}>
+      <h2 className="sec-title">Plan for {curWS.n}</h2>
+      <p>Current plan: <strong>{planLabel}</strong></p>
+      <p>Signed in as {trialSession?.user?.email} · {trialSession?.user?.role || "Role unavailable"}</p>
+      <p className="sub">Plan access is managed by your organization’s subscription.</p>
+      <OrganizationCheckout key={trialSession?.token} session={trialSession} />
+      <details className="my-3">
+        <summary>Permissions included for your role</summary>
+        <ul>{trialSession?.entitlements?.features.map(feature =>
+          <li key={feature}>{feature.replace(/([a-z])([A-Z])/g, "$1 $2")}</li>
+        )}</ul>
+        {Object.entries(trialSession?.entitlements?.limits || {}).map(([key, value]) =>
+          <p key={key}>{key.replace(/([a-z])([A-Z])/g, "$1 $2")}: {value}</p>
+        )}
+      </details>
+      <button type="button" className="btn" onClick={() => window.dispatchEvent(new Event("juno:refresh-access"))}>Refresh permissions</button>
+    </section>
+  ) : (
     <section className="card-box" style={{ padding: 18 }}>
       <h2 className="sec-title">Plan for {curWS.n}</h2>
       <p className="sub">Each plan includes a monthly AI token allowance. Unused tokens don’t roll over.</p>
+
+      <div style={{ marginTop: 14, marginBottom: 16 }}>
+        <b style={{ display: "block", fontSize: 13, marginBottom: 6 }}>Payment method</b>
+        <p className="sub" style={{ fontSize: 12, marginBottom: 10 }}>
+          Choose how you want to pay
+        </p>
+        <div
+          className="pay-method-grid"
+          role="radiogroup"
+          aria-label="Payment method"
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(168px, 1fr))",
+            gap: 10,
+          }}
+        >
+          {paymentMethods.map((m) => {
+            const on = selectedPaymentMethod === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                aria-pressed={on}
+                className={`pp${on ? " on" : ""}`}
+                style={{
+                  textAlign: "left",
+                  minHeight: 0,
+                  padding: 10,
+                  gap: 8,
+                  display: "flex",
+                  flexDirection: "column",
+                }}
+                onClick={() => onSetPaymentMethod(m.id)}
+              >
+                <PaymentMethodMark id={m.id} title={m.label} />
+                <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <b style={{ fontSize: 14 }}>{m.label}</b>
+                  <span
+                    className="sub"
+                    style={{
+                      fontSize: 10,
+                      textTransform: "uppercase",
+                      letterSpacing: "0.04em",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {m.status === "live"
+                      ? "Live"
+                      : m.status === "via_stripe"
+                        ? "Via Stripe"
+                        : "Coming soon"}
+                  </span>
+                </span>
+                <span style={{ fontSize: 11, lineHeight: 1.35 }}>{m.shortBlurb}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="planpick">
         {Object.entries(PLAN_AI).map(([k, v]) => (
           <button
@@ -686,8 +821,9 @@ export default function JunoWorkspaceSettings() {
         </button>
       </div>
       <p className="sub" style={{ fontSize: 12, marginTop: 8 }}>
-        On the live site, plan changes and top-ups go through Stripe checkout. In this demo they apply
-        straight away.
+        On the live site, plan changes and top-ups go through your selected processor (Stripe hosts card,
+        Apple Pay, and Visa). PayPal, Square, and Stax connect when merchant accounts are enabled. In this
+        demo, plan changes apply straight away.
       </p>
     </section>
   );
@@ -724,7 +860,9 @@ export default function JunoWorkspaceSettings() {
               and at rest.
             </li>
             <li>
-              <b>Payments</b> go through Stripe. We never see or store card numbers.
+              <b>Payments</b> go through your selected processor (Stripe hosts card, Apple Pay, and Visa;
+              PayPal, Square, and Stax connect when merchant accounts are enabled). We never see or store
+              card numbers.
             </li>
             <li>
               <b>Browser storage</b> in this app is used only to save your workspace and preferences. There
@@ -777,7 +915,7 @@ export default function JunoWorkspaceSettings() {
               <b>{isTrial ? "Reset workspace settings" : "Clear this browser"}</b>
               <p>
                 {isTrial
-                  ? "Reset this workspace’s settings and AI usage statistics back to a clean slate."
+                  ? "Reset preferences without deleting recorded usage or changing your subscription."
                   : "Remove the data this app has saved in this browser."}
               </p>
             </div>
@@ -833,7 +971,7 @@ export default function JunoWorkspaceSettings() {
                       <span className="wsdot" style={{ background: w.c }} />
                       {w.n}
                     </td>
-                    <td>{(PLAN_AI[wCfg.plan] || PLAN_AI.pro).n}</td>
+                    <td>{isTrial ? planLabel : (PLAN_AI[wCfg.plan] || PLAN_AI.pro).n}</td>
                     <td className="r mono">{fmtTok(s.tok)}</td>
                     <td className="r mono">{fmtTok(s.allow)}</td>
                     <td className="r mono">{usd(s.cost)}</td>
@@ -924,7 +1062,7 @@ export default function JunoWorkspaceSettings() {
         <p className="sub" style={{ fontSize: 12, padding: "0 16px 16px" }}>
           {isTrial
             ? "These settings and usage totals are stored on the server for your organization and shared with every user in your workspace."
-            : "These limits are enforced on the server by the AI connection (see README: AI_DEFAULT_BUDGET_USD, AI_GLOBAL_BUDGET_USD and the /api/ai-usage admin endpoint). The table above is this browser’s view of usage."}
+            : "Sample workspace budgets are stored in this browser; they are not subscription limits."}
         </p>
       </section>
     );
@@ -977,11 +1115,11 @@ export default function JunoWorkspaceSettings() {
 
       {tab === "privacy"
         ? privacyPanel()
-        : tab === "provider"
+        : !isTrial && tab === "provider"
           ? providerPanel()
           : tab === "billing"
             ? billingPanel()
-            : tab === "admin"
+            : !isTrial && tab === "admin"
               ? adminPanel()
               : usagePanel()}
 

@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 import { scopedStorageKey, isScopedStorageEventKey } from "../../../services/tenantScopedStorage.js";
 import {
   canUseTrialFeatures,
@@ -69,7 +70,7 @@ function sourceLabel(source) {
 
 /** Push or remove a shortlist deadline on the shared tenant calendar. */
 export async function syncShortlistDeadlineToCalendar(item, shortlisted) {
-  if (!canUseTrialFeatures() || !item?.id) return;
+  if (!canAccess("teamCalendar") || !canUseTrialFeatures() || !item?.id) return;
   const eventId = shortlistEventId(item.id);
   if (!shortlisted) {
     try {

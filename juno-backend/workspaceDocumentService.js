@@ -159,6 +159,15 @@ export function getWorkspaceDocument(workspaceId) {
   return workspaceDocuments.get(id) || null;
 }
 
+// Called only after checking the authoritative collaboration workspace owner.
+export function migrateLegacyCollabDocument(raw, scoped) {
+  ensureDocsLoaded();
+  if (!workspaceDocuments.has(raw) || workspaceDocuments.has(scoped)) return;
+  workspaceDocuments.set(scoped, workspaceDocuments.get(raw));
+  workspaceDocuments.delete(raw);
+  persistWorkspaceDocuments();
+}
+
 /**
  * Delete workspace documents whose id contains the tenant key (erasure / retention).
  * @returns {number} count deleted
@@ -169,7 +178,7 @@ export function purgeWorkspaceDocumentsMatching(tenantKey) {
   if (!key) return 0;
   let removed = 0;
   for (const id of [...workspaceDocuments.keys()]) {
-    if (String(id).includes(key)) {
+    if (String(id).startsWith("scope:") ? id.startsWith(`scope:${key}:`) : String(id).includes(key)) {
       workspaceDocuments.delete(id);
       removed += 1;
     }

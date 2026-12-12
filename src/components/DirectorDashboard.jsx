@@ -1,3 +1,4 @@
+import { canAccess } from "../services/entitlements.js";
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
@@ -498,7 +499,7 @@ export default function DirectorDashboard({ basePath = "/rbac/director", dashboa
   const [complianceData, setComplianceData] = useState(() => getComplianceData());
   const [assignmentItems, setAssignmentItems] = useState(() => listMyAssignments());
   const [communicationData, setCommunicationData] = useState(() => getCommunicationData());
-  const [pricingData, setPricingData] = useState(() => getPricingData());
+  const [pricingData, setPricingData] = useState(() => canAccess("pricing") ? getPricingData() : null);
   const [bidVaultData, setBidVaultData] = useState(() => getBidVaultData());
   const [sourceDocAlertTick, setSourceDocAlertTick] = useState(0);
   const [dashTick, setDashTick] = useState(0);
@@ -797,7 +798,7 @@ export default function DirectorDashboard({ basePath = "/rbac/director", dashboa
   }, [isTrialPm]);
 
   useEffect(() => {
-    if (!isTrialPm) return undefined;
+    if (!isTrialPm || !canAccess("pricing")) return undefined;
     setPricingData(getPricingData());
     void hydratePricingFromServer().then((next) => {
       setPricingData(next);
@@ -909,7 +910,7 @@ export default function DirectorDashboard({ basePath = "/rbac/director", dashboa
   const communicationAlerts = isTrialPm
     ? buildCommunicationAlerts(communicationData, t)
     : [];
-  const pricingAlerts = isTrialPm ? buildPricingAlerts(pricingData, t) : [];
+  const pricingAlerts = isTrialPm && canAccess("pricing") ? buildPricingAlerts(pricingData, t) : [];
   const bidVaultAlerts = isTrialPm ? buildBidVaultAlerts(bidVaultData, t) : [];
   const aiDashboardAlerts = isTrialPm ? buildDashboardAiAlerts(t) : [];
   // Trial dashboard alerts

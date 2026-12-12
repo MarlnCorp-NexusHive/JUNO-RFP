@@ -35,6 +35,7 @@ export default defineConfig(({ mode }) => {
     "/pursuit/ai": prox(),
     "/competitive-intelligence-enrich": prox(),
     "/trial": prox(),
+    "/billing/checkout": prox(),
     "/grants": prox(),
     "/health": prox(),
     "/metrics": prox(),

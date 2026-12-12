@@ -14,7 +14,7 @@ import {
   packToPlainText,
 } from "../data/boilerplateCapabilities.js";
 import { scopedStorageKey } from "../../../services/tenantScopedStorage.js";
-import { isTrialMode } from "../../../services/trialAuthSession.js";
+import { getTrialTenantId, isTrialMode } from "../../../services/trialAuthSession.js";
 import { persistTrialFeatureData, canUseTrialFeatures, fetchTrialFeature } from "../../../services/trialFeatureApi.js";
 import {
   fetchQaLibraryFromServer,
@@ -78,10 +78,12 @@ async function resyncContentHubFromServer() {
  */
 function enqueueContentHubSync(label, op) {
   if (!canUseTrialFeatures()) return;
+  const scope = scopedStorageKey(KEYS.CONTENT_HUB_QA);
   contentHubPending += 1;
   contentHubSyncQueue = contentHubSyncQueue
-    .then(() => op())
+    .then(() => scope === scopedStorageKey(KEYS.CONTENT_HUB_QA) ? op() : undefined)
     .catch((err) => {
+      if (scope !== scopedStorageKey(KEYS.CONTENT_HUB_QA)) return;
       contentHubNeedsResync = true;
       const detail = errorDetailOf(err);
       console.warn(`[content-hub] ${label} failed:`, detail);
@@ -299,7 +301,7 @@ export const WORKSPACE_FILE_PERSIST_MAX_BYTES = Math.floor(1.5 * 1024 * 1024);
 
 export function stashWorkspaceFileBytes(docId, payload) {
   if (!docId || !payload?.dataUrl) return;
-  sessionFileBytes.set(String(docId), {
+  sessionFileBytes.set(scopedStorageKey(String(docId)), {
     dataUrl: String(payload.dataUrl),
     name: String(payload.name || ""),
     fileType: String(payload.fileType || ""),
@@ -309,7 +311,7 @@ export function stashWorkspaceFileBytes(docId, payload) {
 export function getWorkspaceFileBytes(docId) {
   const id = String(docId || "");
   if (!id) return null;
-  const fromSession = sessionFileBytes.get(id);
+  const fromSession = sessionFileBytes.get(scopedStorageKey(id));
   if (fromSession?.dataUrl) return fromSession;
   const doc = getDocuments().find((d) => d.id === id);
   if (doc?.fileDataUrl) {
@@ -323,7 +325,7 @@ export function getWorkspaceFileBytes(docId) {
 }
 
 export function clearWorkspaceFileBytes(docId) {
-  if (docId) sessionFileBytes.delete(String(docId));
+  if (docId) sessionFileBytes.delete(scopedStorageKey(String(docId)));
 }
 
 export function addDocument({
@@ -622,7 +624,9 @@ export function buildQaLibraryContextForRequirement(requirementText, opts = {}) 
 /** Pull trial workspace + content hub from backend into scoped localStorage. */
 export async function hydrateWorkspaceFromBackend() {
   if (!canUseTrialFeatures()) return;
+  const scope = scopedStorageKey(KEYS.FOLDERS);
   await flushContentHubSync();
+  if (scope !== scopedStorageKey(KEYS.FOLDERS)) return;
   // Strict reads: a failed request must leave the local copy alone, never blank it.
   const [ws, hubList] = await Promise.all([
     fetchTrialFeature("workspace")
@@ -630,11 +634,33 @@ export async function hydrateWorkspaceFromBackend() {
       .catch(() => null), // null = server unreachable; keep local folders and documents
     fetchQaLibraryFromServer().catch(() => null), // null = server unreachable; keep local Q&As
   ]);
+  if (scope !== scopedStorageKey(KEYS.FOLDERS)) return;
   if (Array.isArray(ws?.folders)) {
     localStorage.setItem(scopedStorageKey(KEYS.FOLDERS), JSON.stringify(ws.folders));
   }
   if (Array.isArray(ws?.documents)) {
-    localStorage.setItem(scopedStorageKey(KEYS.DOCUMENTS), JSON.stringify(ws.documents));
+    // The feature API deliberately omits original uploads. Recover local-only bytes
+    // only for documents the server actually returned to this account, never old rows.
+    const currentDocs = getDocuments();
+    const originals = new Map(currentDocs.map(d => [d.id, d]));
+    const tenantId = getTrialTenantId();
+    if (tenantId && /^[a-zA-Z0-9_-]+$/.test(tenantId)) {
+      try {
+        const legacy = JSON.parse(localStorage.getItem(`juno_tenant_${tenantId}__${KEYS.DOCUMENTS}`) || "[]");
+        for (const d of legacy) if (!originals.get(d.id)?.fileDataUrl && d.fileDataUrl) originals.set(d.id, d);
+      } catch { /* malformed legacy rows are never authoritative */ }
+    }
+    const documents = ws.documents.map(d => {
+      const local = originals.get(d.id);
+      return local?.fileDataUrl && local.name === d.name && local.uploadedAt === d.uploadedAt
+        ? { ...d, fileDataUrl: local.fileDataUrl, fileByteLength: local.fileByteLength } : d;
+    });
+    try { localStorage.setItem(scopedStorageKey(KEYS.DOCUMENTS), JSON.stringify(documents)); }
+    catch {
+      // The old key may still occupy storage; retain bytes in this session's cache.
+      documents.filter(d => d.fileDataUrl).forEach(d => stashWorkspaceFileBytes(d.id, { ...d, dataUrl: d.fileDataUrl }));
+      localStorage.setItem(scopedStorageKey(KEYS.DOCUMENTS), JSON.stringify(ws.documents));
+    }
   }
   if (Array.isArray(hubList)) {
     localStorage.setItem(scopedStorageKey(KEYS.CONTENT_HUB_QA), JSON.stringify(hubList));
@@ -645,7 +671,9 @@ export async function hydrateWorkspaceFromBackend() {
 /** Trial: load Content Hub Q&A library from backend. Keeps the local copy if the server can't be reached. */
 export async function hydrateContentHubFromBackend() {
   if (!canUseTrialFeatures()) return getContentHubQAs();
+  const scope = scopedStorageKey(KEYS.CONTENT_HUB_QA);
   await flushContentHubSync();
+  if (scope !== scopedStorageKey(KEYS.CONTENT_HUB_QA)) return [];
   try {
     const list = await fetchQaLibraryFromServer();
     localStorage.setItem(scopedStorageKey(KEYS.CONTENT_HUB_QA), JSON.stringify(list));

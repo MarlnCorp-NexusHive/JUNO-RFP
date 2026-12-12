@@ -620,6 +620,7 @@ a.btn{text-decoration:none;color:inherit}
 </style>
 </head>
 <body>
+<div style="position:fixed;bottom:2px;left:8px;z-index:1100;background:#17372e;color:white;font:12px system-ui;padding:4px 8px;pointer-events:none">Demo · sample data only · no billed AI</div>
 
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -1251,46 +1252,6 @@ async function aiExec(){if(!sample){toast('The executive summary needs Claude. S
   catch(e){S.execAI='';toast(e&&e.code==='not_granted'?'Allow Claude access to write the summary.':'The summary could not be written. Try again.')}S.execBusy=false;render()}
 
 
-/* Server AI bridge: outside Claude, talk to /api/copilot (OpenAI GPT proxy with budgets) through the same sample() interface. */
-async function netlifySample(){
-  let info;try{const r=await fetch('/api/copilot',{cache:'no-store'});if(!r.ok)return null;info=await r.json()}catch(e){return null}
-  if(!info||!info.ok)return null;
-  const CK='juno-copilot-code';
-  const getCode=()=>{let c='';try{c=localStorage.getItem(CK)||''}catch(e){}if(!c&&info.needsCode){c=(window.prompt('Enter the Sage AI access code')||'').trim();try{c&&localStorage.setItem(CK,c)}catch(e){}}return c};
-  const err=(code,message,text)=>Object.assign(new Error(message),{code,text});
-  async function call(body,signal,tier,feature){const h={'content-type':'application/json','x-juno-ws':(typeof S!=='undefined'&&S.ws)||'w1','x-juno-tier':tier||'default','x-juno-feature':feature||''};if(info.needsCode)h['x-juno-code']=getCode();
-    let r;try{r=await fetch('/api/copilot',{method:'POST',headers:h,body:JSON.stringify(body),signal})}catch(e){if(e.name==='AbortError')throw err('cancelled','Stopped');throw err('network','Network error')}
-    if(r.status===401){try{localStorage.removeItem(CK)}catch(e){}throw err('not_granted','Wrong access code')}
-    if(r.status===402)throw err('budget_exceeded','This workspace reached its monthly AI budget.');
-    if(r.status===429)throw err('rate_limited','Too many requests');
-    const j=await r.json().catch(()=>({}));if(!r.ok)throw err('failed',(j.error&&j.error.message)||j.error||('HTTP '+r.status));return j}
-  async function sample(input,opts={}){
-    const msgs=typeof input==='string'?[{role:'user',content:input}]:input.map(m=>({role:m.role,content:String(m.content)}));
-    const tools=(opts.tools||[]).map(t=>({name:t.name,description:t.description||'',input_schema:t.inputSchema||{type:'object',properties:{}}}));
-    let text='';const usage={input_tokens:0,output_tokens:0,cached_tokens:0,model:''};
-    for(let round=0;round<8;round++){
-      if(opts.signal&&opts.signal.aborted)throw err('cancelled','Stopped',text);
-      let res;try{res=await call({messages:msgs,tools,max_tokens:opts.modelTier==='quick'?800:1600},opts.signal,opts.modelTier,opts.feature)}catch(e){if(e.code==='cancelled')e.text=text;sample._lastUsage=usage.input_tokens?usage:null;throw e}
-      if(res.usage){usage.input_tokens+=res.usage.input_tokens||0;usage.output_tokens+=res.usage.output_tokens||0;usage.cached_tokens+=res.usage.cached_tokens||0;usage.model=res.model||usage.model}
-      const content=res.content||[];
-      const t=content.filter(c=>c.type==='text').map(c=>c.text).join('');
-      if(t){text+=(text?'\n\n':'')+t;opts.onText&&opts.onText({text,delta:t})}
-      const uses=content.filter(c=>c.type==='tool_use');
-      if(res.stop_reason!=='tool_use'||!uses.length){sample._lastUsage=usage;return {text,truncated:res.stop_reason==='max_tokens',usage}}
-      msgs.push({role:'assistant',content});
-      const results=[];
-      for(const u of uses){const tool=(opts.tools||[]).find(x=>x.name===u.name);let out,isErr=false;
-        try{out=tool?await tool.execute(u.input||{}):{error:'unknown tool'}}catch(e){out={error:String(e&&e.message||e)};isErr=true}
-        results.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(out==null?{ok:true}:out),is_error:isErr})}
-      msgs.push({role:'user',content:results});
-    }
-    sample._lastUsage=usage;return {text,truncated:true,usage}}
-  sample.json=async(input,opts={})=>{const add='\n\nRespond with valid JSON only. No prose, no code fences.';
-    const inp=typeof input==='string'?input+add:input.map((m,i)=>i===input.length-1?{...m,content:m.content+add}:m);
-    const r=await sample(inp,opts);const m=r.text.match(/[\[{][\s\S]*[\]}]/);if(!m)throw err('bad_json','No JSON in reply');return JSON.parse(m[0])};
-  sample.limits=async()=>({images:false});
-  return sample}
-
 /* ================= AI usage, token allowances and budgets ================= */
 const PLAN_AI={team:{n:'Team',tokens:20e6},pro:{n:'Professional',tokens:40e6},ent:{n:'Enterprise Pro',tokens:60e6}};
 const TOPUP={tokens:10e6,price:99};
@@ -1343,12 +1304,12 @@ function vSetUsage(){const st=aiState();const c=aiCfg.ws[S.ws];const mk=monthKey
   <div class="two" style="margin-top:16px"><section class="card-box"><div class="panel-h"><div><h2 class="sec-title">By person</h2></div></div><div style="padding:14px 16px">${hstackSVG(Object.entries(users).sort((a,b)=>b[1]-a[1]).map(([k,v])=>({l:PEOPLE[k]?PEOPLE[k].n.split(' ')[0]:k,h:av(k)+' ',v:{t:Math.round(v/1e5)/10}})),['t'],['var(--pine)'],['Millions of tokens'])}</div></section>
    <section class="card-box"><div class="panel-h"><div><h2 class="sec-title">Recent AI requests</h2></div></div><div style="overflow-x:auto;max-height:330px"><table class="btab" style="min-width:520px"><thead><tr><th>When</th><th>Feature</th><th>Person</th><th class="r">Tokens</th><th>Model</th></tr></thead><tbody>${st.L.slice(-14).reverse().map(x=>`<tr><td class="mono" style="font-size:12px">${fmt(x.day)}</td><td>${esc(x.feature)}</td><td>${PEOPLE[x.user]?av(x.user):''}</td><td class="r mono">${fmtTok(x.tin+x.tout)}${x.src==='est'?' <span class="sub" title="Estimated">≈</span>':''}</td><td class="mono" style="font-size:12px">${esc(x.model)}</td></tr>`).join('')||'<tr><td colspan="5" class="sub" style="text-align:center;padding:16px">No AI requests yet this month.</td></tr>'}</tbody></table></div></section></div>
   <p class="sub" style="font-size:12px;margin-top:12px">Earlier usage this month is sample data. New AI requests are added as they happen: exact token counts from the AI service when it reports them, otherwise estimates (≈).</p>`}
-function vSetProvider(){const P=aiCfg.prices;return `<section class="card-box ixf" style="padding:18px;max-width:860px"><h2 class="sec-title">AI provider</h2><p class="sub">JunoRFP uses OpenAI GPT models through your secure server connection. The API key stays on the server and never reaches the browser.</p>
+function vSetProvider(){const P=aiCfg.prices;return `<section class="card-box ixf" style="padding:18px;max-width:860px"><h2 class="sec-title">AI provider</h2><p class="sub">These example settings illustrate model selection. No provider is connected to this sample.</p>
   <div class="ixr"><label>Provider<select class="sel" id="aiProv"><option value="openai" selected>OpenAI (GPT)</option></select></label><label>Main model (drafting, Sage AI, reports)<input class="sel" id="aiModel" value="${esc(aiCfg.model)}"></label><label>Fast model (reading documents, quick tasks)<input class="sel" id="aiFast" value="${esc(aiCfg.fast)}"></label></div>
   <h3 class="sec-title" style="font-size:15px;margin-top:6px">Token prices (USD per 1M tokens)</h3><p class="sub" style="font-size:12.5px">Used to calculate cost against budgets. Defaults are OpenAI list prices as of November 2026; update them if your contract or the published prices change.</p>
   <div style="overflow-x:auto"><table class="btab" style="min-width:520px"><thead><tr><th>Model</th><th>Input</th><th>Cached input</th><th>Output</th></tr></thead><tbody>${Object.entries(P).map(([m,p])=>`<tr><td class="mono">${esc(m)}</td>${['in','cin','out'].map(k=>`<td><input class="cell-in" type="number" step="0.01" min="0" data-aiprice="${esc(m)}|${k}" value="${p[k]}" aria-label="${esc(m)} ${k}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
-  <div class="flagbox ok" style="margin-top:8px">${svg('i-lock')}<div><b>Data handling</b><p>Requests go from your Netlify server to the OpenAI API. Per OpenAI’s API terms, API data isn’t used to train their models by default. Confirm this matches your agreement with OpenAI.</p></div></div>
-  <p class="sub" style="font-size:12px">${window.claude?'In this Claude preview, AI requests run through Claude. On your Netlify deployment they run through OpenAI GPT.':'On this site, AI requests run through OpenAI GPT when OPENAI_API_KEY is set on the server.'}</p></section>`}
+  <div class="flagbox ok" style="margin-top:8px">${svg('i-lock')}<div><b>Data handling</b><p>Sample data stays in this browser; this workspace makes no AI provider requests.</p></div></div>
+  <p class="sub" style="font-size:12px">Live AI belongs to the authenticated customer application.</p></section>`}
 function vSetBilling(){const c=aiCfg.ws[S.ws];return `<section class="card-box" style="padding:18px"><h2 class="sec-title">Plan for ${esc(curWS().n)}</h2><p class="sub">Each plan includes a monthly AI token allowance. Unused tokens don’t roll over.</p>
   <div class="planpick">${Object.entries(PLAN_AI).map(([k,v])=>`<button class="pp${c.plan===k?' on':''}" data-act="setplan" data-p="${k}"><b>${v.n}</b><span>${fmtTok(v.tokens)} AI tokens / month</span>${c.plan===k?'<span class="pill ok np">Current plan</span>':'<span class="sub">Switch</span>'}</button>`).join('')}</div>
   <div class="ins" style="margin-top:12px"><div style="flex:1"><b>Top-up packs</b><p>${fmtTok(TOPUP.tokens)} extra AI tokens for $${TOPUP.price}, valid until the end of this month.${c.topup?' This month: '+fmtTok(c.topup)+' added.':''}</p></div><button class="btn primary" data-act="topup">Buy top-up</button></div>
@@ -1368,7 +1329,7 @@ function vSetAdmin(){const g=globalCost();return `<section class="card-box"><div
   <div style="overflow-x:auto"><table class="btab" style="min-width:860px"><thead><tr><th>Workspace</th><th>Plan</th><th class="r">Tokens used</th><th class="r">Allowance</th><th class="r">AI cost (month)</th><th>Hard budget ($)</th><th style="width:170px">Budget used</th><th>Status</th></tr></thead><tbody>
   ${WS.map(w=>{const st=aiState(w.id);const b=aiBlocked(w.id);return `<tr><td><span class="wsdot" style="background:${w.c}"></span>${esc(w.n)}</td><td>${PLAN_AI[aiCfg.ws[w.id].plan].n}</td><td class="r mono">${fmtTok(st.tok)}</td><td class="r mono">${fmtTok(st.allow)}</td><td class="r mono">${usd(st.cost)}</td><td><input class="cell-in" type="number" min="0" step="10" data-aicap="${w.id}" value="${st.cap}" style="width:100px" aria-label="${esc(w.n)} hard budget"></td><td><div style="display:flex;gap:6px;align-items:center"><span class="track" style="flex:1"><i style="width:${Math.min(100,st.capPct)}%;background:${st.capPct>=100?'var(--crit)':st.capPct>=80?'var(--warn)':'var(--pine)'}"></i></span><span class="mono" style="font-size:12px">${Math.round(st.capPct)}%</span></div></td><td>${b?`<span class="pill crit">${b==='allowance'?'Allowance used':'Budget reached'}</span>`:st.pct>=80?'<span class="pill warn">Tokens over 80%</span>':'<span class="pill ok">OK</span>'}</td></tr>`}).join('')}</tbody></table></div>
   <div class="ixr" style="padding:14px 16px;border-top:1px solid var(--line-2)"><label style="max-width:260px">Company-wide monthly AI limit ($)<input class="sel" type="number" min="0" step="50" id="aiGlobal" value="${aiCfg.globalCap}"></label><div style="flex:2;min-width:240px"><b style="color:var(--ink)">${usd(g)}</b> <span class="sub">spent this month across all workspaces (${Math.round(g/aiCfg.globalCap*100)}% of the limit)</span></div></div>
-  <p class="sub" style="font-size:12px;padding:0 16px 16px">These limits are enforced on the server by the AI connection (see README: <span class="mono">AI_DEFAULT_BUDGET_USD</span>, <span class="mono">AI_GLOBAL_BUDGET_USD</span> and the <span class="mono">/api/ai-usage</span> admin endpoint). The table above is this browser’s view of usage.</p></section>`}
+  <p class="sub" style="font-size:12px;padding:0 16px 16px">Sample usage and budgets only. Changing these examples does not change a subscription or purchase AI.</p></section>`}
 
 /* ================= JunoRFP platform: find, respond, review, win ================= */
 const WS=[{id:'w1',n:'Bright Futures · Grants',sub:'Grants & projects workspace',ab:'BF',c:'#4F85B5',host:'AWS United States',slug:'brightfutures',users:['ana','maya','dev','priya','rosa','sam']},
@@ -1515,7 +1476,7 @@ function vRxIntake(){const X=S.rx;
   if(X.step!=='review')return `<div class="greet"><div><h1>New pursuit from solicitation</h1><p class="sub" style="margin-top:4px">Paste an RFP, RFI, tender, security questionnaire or notice of funding opportunity. Juno pulls out every requirement, page limit and scoring criterion into a compliance matrix.</p></div><button class="btn" data-act="route" data-r="pursuits">Back</button></div>
    <section class="card-box" style="padding:18px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><label for="rxText" style="font-weight:600;color:var(--ink)">Solicitation text</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="rxsample">Load sample RFP</button><label class="btn sm" style="cursor:pointer">Upload .txt<input type="file" id="rxFile" accept=".txt,.md,text/plain" style="display:none"></label></div></div>
    <textarea id="rxText" class="sel" style="min-height:320px;padding:12px;font:13px/1.5 var(--fm);resize:vertical" placeholder="Paste the solicitation here…">${esc(X.text||'')}</textarea>
-   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn primary" data-act="rxextract" ${X.busy?'disabled':''}>${svg('i-spark')}${X.busy?'Reading the solicitation…':'Build compliance matrix'}</button><span class="sub" style="font-size:12.5px">${sample?'The AI document reader extracts requirements.':'The built-in reader extracts requirements. Add an Anthropic API key to use the AI reader.'} You review everything first.</span></div></section>`;
+   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn primary" data-act="rxextract" ${X.busy?'disabled':''}>${svg('i-spark')}${X.busy?'Reading the solicitation…':'Build compliance matrix'}</button><span class="sub" style="font-size:12.5px">${sample?'The AI document reader extracts requirements.':'The built-in reader extracts requirements.'} You review everything first.</span></div></section>`;
   return `<div class="greet"><div><h1>Review the compliance matrix</h1><p class="sub" style="margin-top:4px">${X.method==='ai'?'Read by the AI document reader.':'Read by the built-in reader.'} ${X.reqs.length} requirements found. Edit anything, then create the pursuit.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="rxback">Back</button><button class="btn primary" data-act="rxcreate">${svg('i-check')}Create pursuit</button></div></div>
   <section class="card-box ixf" style="padding:18px"><div class="ixr"><label style="flex:2">Pursuit name<input class="sel" data-rx="name" value="${esc(X.name)}"></label><label>Buyer<input class="sel" data-rx="buyer" value="${esc(X.buyer)}"></label></div>
    <div class="ixr"><label>Type<select class="sel" data-rx="type">${Object.entries(PTYPE).map(([k,v])=>`<option value="${k}"${X.type===k?' selected':''}>${v}</option>`).join('')}</select></label><label>Workspace<select class="sel" data-rx="ws">${WS.map(w=>`<option value="${w.id}"${X.ws===w.id?' selected':''}>${esc(w.n)}</option>`).join('')}</select></label><label>Due<input class="sel" type="date" data-rx="due" value="${X.due}"></label><label>Estimated value ($)<input class="sel" type="number" data-rx="value" value="${X.value||''}"></label></div></section>
@@ -1832,7 +1793,7 @@ function vIntake(){const X=S.ix;const g=X.gid&&pipe.find(x=>x.id===X.gid);
   if(X.step!=='review')return `<div class="greet"><div><h1>New project from award</h1><p class="sub" style="margin-top:4px">${g?'For <b>'+esc(g.name)+'</b>. ':''}Paste the award letter or agreement. Juno reads the amount, period, reporting requirements, special conditions and budget, then builds the project.</p></div><button class="btn" data-act="route" data-r="pipeline">Back to pipeline</button></div>
    <section class="card-box" style="padding:18px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><label for="ixText" style="font-weight:600;color:var(--ink)">Award letter text</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="ixsample">Load sample award letter</button><label class="btn sm" style="cursor:pointer">Upload .txt<input type="file" id="ixFile" accept=".txt,.md,text/plain" style="display:none"></label></div></div>
    <textarea id="ixText" class="sel" style="min-height:340px;padding:12px;font:13px/1.5 var(--fm);resize:vertical" placeholder="Paste the Notice of Award, grant agreement or award letter here…">${esc(X.text||'')}</textarea>
-   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn primary" data-act="ixextract" ${X.busy?'disabled':''}>${svg('i-spark')}${X.busy?'Reading the award…':'Extract award terms'}</button><span class="sub" style="font-size:12.5px">${sample?'The AI document reader extracts the terms. You review them before anything is created.':'The built-in award reader extracts the terms. Add an Anthropic API key to use the AI reader. You review everything before anything is created.'}</span></div></section>`;
+   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn primary" data-act="ixextract" ${X.busy?'disabled':''}>${svg('i-spark')}${X.busy?'Reading the award…':'Extract award terms'}</button><span class="sub" style="font-size:12.5px">${sample?'The AI document reader extracts the terms. You review them before anything is created.':'The built-in award reader extracts the terms. You review everything before anything is created.'}</span></div></section>`;
   const T=X.terms;const pv=T.reports.reduce((s,r)=>s+Math.min(12,reportDates(r,T.start,T.end).length),0);
   return `<div class="greet"><div><h1>Review award terms</h1><p class="sub" style="margin-top:4px">${T.method==='ai'?'Read by the AI document reader.':'Read by the built-in award reader.'} Check and edit anything below, then create the project.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="ixback">Back to letter</button><button class="btn primary" data-act="ixcreate">${svg('i-check')}Create project</button></div></div>
   <div class="two"><section class="card-box ixf" style="padding:18px"><h2 class="sec-title">Award</h2>
@@ -2082,11 +2043,11 @@ function renderDrawer(){const t=byId(S.drawer);const el=document.getElementById(
 /* ---------- Copilot ---------- */
 let sample=null;
 bootGrants();if(S.route==='project'&&!PJ[S.pid])S.route='home';
-(async()=>{let raw=null;try{if(window.claude&&window.claude.use){raw=await window.claude.use('sample')}}catch(e){raw=null}if(!raw&&/^https?:/.test(location.protocol)){try{raw=await netlifySample()}catch(e){raw=null}}sample=raw?meterSample(raw):null;renderCP()})();
+// This standalone public sample has no tenant session or billed AI connection.
 function renderCP(){const el=document.getElementById('cpIn');const ready=!!sample;
   const quick=S.route==='project'&&PJ[S.pid]?[`Plan the next 2 weeks for ${PJ[S.pid].name}`,'What are the biggest risks right now?','Draft a status update for the funder','Rebalance work so nobody is overloaded']:['Brief me on what needs attention today','Which deadlines are at risk this month?','Draft a weekly status email to my director','Who is overloaded and what should move?'];
   el.innerHTML=`<div class="cp-h"><span class="orb">${svg('i-spark')}</span><div style="flex:1;min-width:0"><b>Sage AI</b><div class="sub" style="font-size:12px">${S.route==='project'?'Working in '+esc(PJ[S.pid].name):'Working across all projects'} · can create and update tasks</div></div><button class="icon-btn" data-act="copilot" aria-label="Close Sage AI">${svg('i-x')}</button></div>
-  <div class="cp-msgs" id="cpMsgs">${!S.chat.length?`<div class="msg a">Hi Ana. I can see every task, owner, date, dependency and award clause in this workspace. Ask me to plan work, find risks, draft updates, or make changes, like “move the site visit a week later and assign it to Maya.”</div>`:''}${S.chat.map(m=>`<div class="msg ${m.r==='user'?'u':'a'}">${esc(m.t)}${m.tools&&m.tools.length?m.tools.map(x=>`<span class="tool">✓ ${esc(x)}</span>`).join(''):''}</div>`).join('')}${S.busy?`<div class="msg a" id="cpLive"><span class="typing"><i></i><i></i><i></i></span></div>`:''}${!ready?`<div class="msg sys">Sage AI answers using Claude. It turns on once the site admin adds an Anthropic API key in Netlify. Autopilot checks on the Home page keep running either way.</div>`:''}</div>
+  <div class="cp-msgs" id="cpMsgs">${!S.chat.length?`<div class="msg a">Hi Ana. I can see every task, owner, date, dependency and award clause in this workspace. Ask me to plan work, find risks, draft updates, or make changes, like “move the site visit a week later and assign it to Maya.”</div>`:''}${S.chat.map(m=>`<div class="msg ${m.r==='user'?'u':'a'}">${esc(m.t)}${m.tools&&m.tools.length?m.tools.map(x=>`<span class="tool">✓ ${esc(x)}</span>`).join(''):''}</div>`).join('')}${S.busy?`<div class="msg a" id="cpLive"><span class="typing"><i></i><i></i><i></i></span></div>`:''}${!ready?`<div class="msg sys">Live AI is disabled in this public sample. Autopilot checks on the Home page keep running either way.</div>`:''}</div>
   ${!S.chat.length&&ready?`<div class="cp-quick">${quick.map(q=>`<button data-act="ask" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`:''}
   <form class="cp-form" id="cpForm"><textarea id="cpTxt" placeholder="${ready?'Ask Sage AI or tell it what to change…':'Sage AI is unavailable in this view'}" aria-label="Message Sage AI" ${ready&&!S.busy?'':'disabled'}></textarea>${S.busy?`<button class="btn" type="button" data-act="stop">Stop</button>`:`<button class="btn primary" type="submit" aria-label="Send" ${ready?'':'disabled'}>${svg('i-send')}</button>`}</form>`;
   const m=document.getElementById('cpMsgs');m.scrollTop=m.scrollHeight;
@@ -2123,7 +2084,7 @@ const TOOLS=()=>[
    execute:i=>{const p=PJ[String(i.project)]?String(i.project):S.pid;const n=autoSchedule(p);render();curTools.push('Auto-scheduled '+PJ[p].name+' ('+n+' moved)');return {moved:n}}}
 ];
 let curTools=[],ctrl=null;
-async function ask(q){if(!q||S.busy)return;if(!S.cp)toggleCP(true);if(!sample){S.chat.push({r:'user',t:q});S.chat.push({r:'assistant',t:'Sage AI needs Claude to answer, and Claude isn’t available in this view. Ask your site admin to add the ANTHROPIC_API_KEY setting on Netlify to turn on Sage AI.'});renderCP();return}
+async function ask(q){if(!q||S.busy)return;if(!S.cp)toggleCP(true);if(!sample){S.chat.push({r:'user',t:q});S.chat.push({r:'assistant',t:'Live AI is disabled in this public sample.'});renderCP();return}
   S.chat.push({r:'user',t:q});S.busy=true;curTools=[];renderCP();ctrl=new AbortController();
   const turns=S.chat.slice(-12).map((m,i,arr)=>({role:m.r==='user'?'user':'assistant',content:m.t}));while(turns.length&&turns[0].role!=='user')turns.shift();turns[0]={role:'user',content:ctxText()+'\n\nUSER: '+turns[0].content};turns[turns.length-1].content+=(turns.length>1?'\n\n(Current workspace data:\n'+ctxText().split('TASKS')[1].slice(0,6000)+')':'');
   try{const r=await sample(turns,{tools:TOOLS(),modelTier:'default',cache:false,signal:ctrl.signal,onText:({text})=>{const live=document.getElementById('cpLive');if(live)live.textContent=text;const m=document.getElementById('cpMsgs');if(m)m.scrollTop=m.scrollHeight}});S.chat.push({r:'assistant',t:r.text.trim()||'Done.',tools:curTools.slice()})}

@@ -3,7 +3,7 @@ import { Outlet, useNavigate } from "react-router-dom";
 import Sidebar from "../director/components/Sidebar";
 import { useLocalization } from "../../hooks/useLocalization";
 import { rfpAuditorFeatures } from "./rfpAuditorFeatures.js";
-import { ensureRbacAuditorCollabSession } from "./rfpCollabSession.js";
+import { ensureRbacAuditorCollabSession, isMainAppRfpAuditor } from "./rfpCollabSession.js";
 import { FiRefreshCw } from "react-icons/fi";
 import { useTrialCollabT } from "./useTrialCollabT.js";
 import { TourProvider } from "../../components/tours/TourContext";
@@ -26,9 +26,7 @@ export default function RfpAuditorRbacLayout() {
   const [collabError, setCollabError] = useState("");
 
   const user = readRbacUser();
-  const allowed =
-    user?.team === "RFP Collaboration" &&
-    (user?.role === "Team Member" || user?.role === "RFP Auditor");
+  const allowed = isMainAppRfpAuditor();
 
   useEffect(() => {
     if (!allowed) {

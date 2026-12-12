@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 /**
  * Local pursuit checklist + Workspace grant plan state for Grant Pursuit Briefs.
  * Tenant-scoped when trial is active (via scopedStorageKey).
@@ -478,7 +479,7 @@ function briefEventId(briefKey, dateId) {
 
 /** Push brief dates to calendar (best-effort). */
 export async function syncBriefDatesToCalendar(brief) {
-  if (!brief?.key) return { synced: 0 };
+  if (!brief?.key || !canAccess("teamCalendar")) return { synced: 0 };
   const dates = Array.isArray(brief.dates) ? brief.dates : [];
   let synced = 0;
   for (const d of dates) {

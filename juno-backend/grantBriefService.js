@@ -1,6 +1,5 @@
 /**
- * Grant Pursuit Brief — AI-generated once per opportunity, shared global disk cache.
- * Any tenant/user can retrieve the same brief without re-burning tokens.
+ * Grant Pursuit Brief — cached per organization because the source text comes from the caller.
  */
 
 import fs from "fs";
@@ -16,8 +15,17 @@ function briefsDir() {
   return path.join(path.dirname(tenantsPath), "grant-briefs");
 }
 
-function ensureDir() {
-  const dir = briefsDir();
+function scopedDir(scope) {
+  if (!scope) throw new Error("Organization scope required");
+  return path.join(briefsDir(), crypto.createHash("sha256").update(scope).digest("hex"));
+}
+
+export function purgeGrantBriefs(scope) {
+  fs.rmSync(scopedDir(scope), { recursive: true, force: true });
+}
+
+function ensureDir(scope) {
+  const dir = scopedDir(scope);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
@@ -36,7 +44,7 @@ export function normalizeBriefKey(source, opportunityId) {
   return `${s}:${id}`;
 }
 
-function briefFilePath(key) {
+function briefFilePath(key, scope) {
   // Windows forbids `:` in filenames — keep logical key as `source:id`, file as `source__id`.
   const safe = String(key)
     .replace(/:/g, "__")
@@ -45,7 +53,7 @@ function briefFilePath(key) {
     .replace(/^\.+/, "_")
     .slice(0, 200);
   if (!safe) throw new Error("Invalid brief key");
-  const dir = path.resolve(ensureDir());
+  const dir = path.resolve(ensureDir(scope));
   const full = path.resolve(dir, `${safe}.json`);
   if (!full.startsWith(dir + path.sep)) {
     throw new Error("Invalid brief key");
@@ -67,8 +75,8 @@ function snapshotHash(opportunity = {}) {
   return crypto.createHash("sha256").update(payload).digest("hex").slice(0, 24);
 }
 
-export function readCachedBrief(key) {
-  const file = briefFilePath(key);
+export function readCachedBrief(key, scope) {
+  const file = briefFilePath(key, scope);
   if (!fs.existsSync(file)) return null;
   try {
     return JSON.parse(fs.readFileSync(file, "utf8"));
@@ -78,8 +86,8 @@ export function readCachedBrief(key) {
   }
 }
 
-function writeCachedBrief(brief) {
-  const file = briefFilePath(brief.key);
+function writeCachedBrief(brief, scope) {
+  const file = briefFilePath(brief.key, scope);
   writeJsonAtomic(file, brief, { pretty: true, backup: false });
   return brief;
 }
@@ -289,7 +297,7 @@ Return ONLY JSON with this shape:
  * Get cached brief or generate + cache.
  * @returns {{ brief: object, cached: boolean, stale?: boolean }}
  */
-export async function getOrCreateGrantBrief(openai, body = {}) {
+export async function getOrCreateGrantBrief(openai, body = {}, scope) {
   const source = String(body.source || "grants").trim();
   const opportunityId = String(body.opportunityId || body.id || "").trim();
   const opportunity = body.opportunity && typeof body.opportunity === "object"
@@ -302,7 +310,7 @@ export async function getOrCreateGrantBrief(openai, body = {}) {
   const thinSource = !String(opportunity.summary || opportunity.description || "").trim()
     && !String(opportunity.url || "").trim();
 
-  const existing = readCachedBrief(key);
+  const existing = readCachedBrief(key, scope);
   if (existing && !forceRefresh) {
     const stale = existing.sourceSnapshotHash && existing.sourceSnapshotHash !== hash;
     return { brief: existing, cached: true, stale: Boolean(stale) };
@@ -318,7 +326,7 @@ export async function getOrCreateGrantBrief(openai, body = {}) {
     hash,
     thinSource,
   });
-  writeCachedBrief(brief);
+  writeCachedBrief(brief, scope);
   return { brief, cached: false, stale: false };
 }
 
@@ -327,7 +335,7 @@ export function registerGrantBriefRoutes(app, openai) {
     try {
       const key = String(req.query.key || "").trim();
       if (!key) return res.status(400).json({ error: "key required" });
-      const brief = readCachedBrief(key);
+      const brief = readCachedBrief(key, req.tenantId || (req.demoAccess && "demo"));
       if (!brief) return res.status(404).json({ error: "Brief not cached yet", code: "brief_not_found" });
       return res.json({ brief, cached: true });
     } catch (err) {
@@ -337,7 +345,7 @@ export function registerGrantBriefRoutes(app, openai) {
 
   app.post("/grants/brief/get", async (req, res) => {
     try {
-      const result = await getOrCreateGrantBrief(openai, req.body || {});
+      const result = await getOrCreateGrantBrief(openai, req.body || {}, req.tenantId);
       return res.json({
         ...result,
         fetchedAt: new Date().toISOString(),
@@ -357,7 +365,7 @@ export function registerGrantBriefRoutes(app, openai) {
       const result = await getOrCreateGrantBrief(openai, {
         ...(req.body || {}),
         forceRefresh: true,
-      });
+      }, req.tenantId);
       return res.json({
         ...result,
         fetchedAt: new Date().toISOString(),

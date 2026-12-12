@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -112,7 +113,8 @@ export default function ProposalManagerCalendar() {
   const isTrial = isTrialUserSession();
   const isDemo = isDemoProposalManagerSession();
   const modeParam = String(searchParams.get("view") || "company").toLowerCase();
-  const calendarMode = CALENDAR_MODES.some((m) => m.id === modeParam) ? modeParam : "company";
+  const modes = CALENDAR_MODES.filter(m => m.id === "company" || canAccess("projectWorkspace"));
+  const calendarMode = modes.some((m) => m.id === modeParam) ? modeParam : "company";
   const [events, setEvents] = useState([]);
   const [team, setTeam] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -131,7 +133,7 @@ export default function ProposalManagerCalendar() {
   const [pwBlob, setPwBlob] = useState(() =>
     isDemo
       ? { projects: getDemoProjects(), tasks: getDemoTasks() }
-      : getProjectWorkspaceData(),
+      : canAccess("projectWorkspace") ? getProjectWorkspaceData() : { projects: [], tasks: [] },
   );
   const [projectFilter, setProjectFilter] = useState("all");
 
@@ -167,6 +169,7 @@ export default function ProposalManagerCalendar() {
   }, [refresh]);
 
   useEffect(() => {
+    if (!canAccess("projectWorkspace")) return;
     if (isDemo) {
       setPwBlob({ projects: getDemoProjects(), tasks: getDemoTasks() });
       return undefined;
@@ -503,7 +506,7 @@ export default function ProposalManagerCalendar() {
                 {t("proposalManagerCalendar.addEvent")}
               </button>
             ) : (
-              <Link
+              (canAccess("projectWorkspace") && <Link
                 to="/app/project-workspace"
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-medium flex items-center gap-2"
               >
@@ -511,7 +514,7 @@ export default function ProposalManagerCalendar() {
                 {t("proposalManagerCalendar.openProjectWorkspace", {
                   defaultValue: "Open project workspace",
                 })}
-              </Link>
+              </Link>)
             )}
           </div>
         </div>
@@ -521,7 +524,7 @@ export default function ProposalManagerCalendar() {
           role="tablist"
           aria-label={t("proposalManagerCalendar.modeLabel", { defaultValue: "Calendar views" })}
         >
-          {CALENDAR_MODES.map(({ id, icon: Icon, labelKey, fallback }) => (
+          {modes.map(({ id, icon: Icon, labelKey, fallback }) => (
             <button
               key={id}
               type="button"

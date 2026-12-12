@@ -4,10 +4,11 @@ import {
   HUB_HOME_FEATURE,
   hubForRoute,
   featuresForHub,
-  isHiddenFeatureRoute,
-  proposalManagerFeatures,
+  availableAppFeatures,
+  canOpenAppRoute,
 } from "./proposalManagerFeatures";
-import { Outlet, useLocation, Navigate } from "react-router-dom";
+import { Outlet, useLocation, Navigate, Link } from "react-router-dom";
+import { canAccess } from "../../../services/entitlements.js";
 import { useLocalization } from "../../../hooks/useLocalization";
 import TourOverlay from "../../../components/tours/TourOverlay";
 import { TourProvider } from "../../../components/tours/TourContext";
@@ -40,15 +41,6 @@ function sidebarUserLabel() {
     if (name) return name;
   }
   return "Proposal Manager";
-}
-
-function allSidebarFeatures() {
-  const visible = proposalManagerFeatures.filter((f) => !f.hidden);
-  if (!isTrialUser()) return visible;
-  return visible.filter((f) => {
-    const route = String(f.route || "");
-    return !route.includes("/topology") && !route.includes("/capture-strategy");
-  });
 }
 
 function sidebarBrandLogo() {
@@ -84,7 +76,7 @@ export default function ProposalManagerLayout() {
   const userLabel = sidebarUserLabel();
   const brandLogo = sidebarBrandLogo();
   const trialFlag = isTrialUser();
-  const baseFeatures = useMemo(() => allSidebarFeatures(), [trialFlag]);
+  const baseFeatures = availableAppFeatures();
 
   useEffect(() => subscribeNavMode(setNavModeState), []);
 
@@ -97,13 +89,8 @@ export default function ProposalManagerLayout() {
     return [HUB_HOME_FEATURE, ...hubTools];
   }, [navMode, baseFeatures, location.pathname]);
 
-  // Hide globally disabled tabs (Compliance, Scoring, Capture Strategy) and trial-only Topology
-  const routeBlocked =
-    isHiddenFeatureRoute(location.pathname) ||
-    (isTrialUser() &&
-      (String(location.pathname || "").includes("/topology") ||
-        String(location.pathname || "").includes("/capture-strategy")));
-  if (routeBlocked) {
+  const routeBlocked = !canOpenAppRoute(location.pathname);
+  if (routeBlocked && !trialFlag) {
     return <Navigate to={proposalManagerLandingPath()} replace />;
   }
 
@@ -133,12 +120,17 @@ export default function ProposalManagerLayout() {
             ? (isRTLMode ? 'mr-56' : 'ml-56') 
             : (isRTLMode ? 'mr-12' : 'ml-12')
         }`}>
-          <LiveAiUsageMeter />
-          <Outlet />
+          {trialFlag && <p className="text-sm text-slate-600 dark:text-slate-300">
+            {getTrialSession()?.user?.email} · {getTrialSession()?.user?.role || "Role unavailable"} · {getTrialSession()?.entitlements?.plan?.replaceAll("_", " ")}
+          </p>}
+          {canAccess("sageAi") && <LiveAiUsageMeter />}
+          {routeBlocked
+            ? <section role="alert"><h1>Access unavailable</h1><p>Your plan or role does not include this page.</p><Link to="/app/home">Return to workspace home</Link></section>
+            : <Outlet />}
         </main>
 
-        <GlobalFloatingCalendar />
-        <GlobalActivityWidget />
+        {canAccess("teamCalendar") && <GlobalFloatingCalendar />}
+        {canAccess("collaboration") && <GlobalActivityWidget />}
 
         {/* Tour Overlay */}
         <TourOverlay />

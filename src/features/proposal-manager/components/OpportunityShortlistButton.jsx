@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -94,7 +95,7 @@ export default function OpportunityShortlistButton({
         </button>
         {on ? (
           <>
-            <Link
+            {canAccess("inbox") && <Link
               to={`/app/communication?shortlistId=${encodeURIComponent(id)}`}
               onClick={(e) => e.stopPropagation()}
               title={t("proposalManagerGrants.openKickoffTitle")}
@@ -102,8 +103,8 @@ export default function OpportunityShortlistButton({
             >
               <FiMessageCircle className="h-3.5 w-3.5" aria-hidden />
               {t("proposalManagerGrants.openKickoff")}
-            </Link>
-            <Link
+            </Link>}
+            {canAccess("pricing") && <Link
               to={`/app/pricing?shortlistId=${encodeURIComponent(id)}`}
               onClick={(e) => e.stopPropagation()}
               title={t("proposalManagerGrants.openPricingTitle")}
@@ -111,8 +112,8 @@ export default function OpportunityShortlistButton({
             >
               <FiDollarSign className="h-3.5 w-3.5" aria-hidden />
               {t("proposalManagerGrants.openPricing")}
-            </Link>
-            <Link
+            </Link>}
+            {canAccess("winLossAnalytics") && <Link
               to={`/app/bid-vault?shortlistId=${encodeURIComponent(id)}`}
               onClick={(e) => e.stopPropagation()}
               title={t("proposalManagerGrants.openBidVaultTitle")}
@@ -120,7 +121,7 @@ export default function OpportunityShortlistButton({
             >
               <FiPackage className="h-3.5 w-3.5" aria-hidden />
               {t("proposalManagerGrants.openBidVault")}
-            </Link>
+            </Link>}
           </>
         ) : null}
       </div>

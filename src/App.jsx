@@ -105,6 +105,7 @@ import ProposalManagerLayout from './features/proposal-manager/components/Propos
 import TechnicalSolutioningPage from './features/proposal-manager/components/TechnicalSolutioningPage';
 import TopologyPage from './features/proposal-manager/components/TopologyPage';
 import WinLossScoringPage from './features/proposal-manager/components/WinLossScoringPage';
+import GoNoGoScoringPanel from './features/proposal-manager/components/GoNoGoScoringPanel';
 import ColorTeamReviewsPage from './features/proposal-manager/components/ColorTeamReviewsPage';
 import WinSlidePage from './features/proposal-manager/components/WinSlidePage';
 import GrantsPage from './features/proposal-manager/components/GrantsPage';
@@ -142,7 +143,7 @@ import SessionManagerGuard from "./components/SessionManagerGuard";
 /** Old bookmarks: /rbac/proposal-manager/... → /app/... */
 function LegacyProposalManagerRedirect() {
   const location = useLocation();
-  const rest = location.pathname.replace(/^\/rbac\/proposal-manager\/?/, "");
+  const rest = location.pathname.replace(/^\/rbac\/proposal-manager\/?/i, "");
   const fallback = proposalManagerLandingPath().replace(/^\/app\/?/, "") || "home";
   const to = `/app/${rest || fallback}${location.search}${location.hash}`;
   return <Navigate to={to} replace />;
@@ -151,7 +152,7 @@ function LegacyProposalManagerRedirect() {
 /** Brief /dashboard paths → /app/... */
 function LegacyDashboardRedirect() {
   const location = useLocation();
-  const rest = location.pathname.replace(/^\/dashboard\/?/, "");
+  const rest = location.pathname.replace(/^\/dashboard\/?/i, "");
   const fallback = proposalManagerLandingPath().replace(/^\/app\/?/, "") || "home";
   const to = `/app/${rest || fallback}${location.search}${location.hash}`;
   return <Navigate to={to} replace />;
@@ -281,6 +282,7 @@ export default function App() {
           <Route path="team" element={<MarketingHeadTeamManagement />} />
           <Route path="bid-vault" element={<DirectorAnalyticsReports />} />
           <Route path="scoring" element={<WinLossScoringPage />} />
+          <Route path="go-no-go" element={<GoNoGoScoringPanel />} />
           <Route path="color-reviews" element={<ColorTeamReviewsPage />} />
           <Route path="win-slide" element={<WinSlidePage />} />
           <Route path="grants" element={<GrantsPage />} />
@@ -302,6 +304,7 @@ export default function App() {
           <Route path="help-support" element={<DirectorSupport />} />
           <Route path="settings" element={<JunoWorkspaceSettings />} />
           <Route path="ai-chat" element={<DirectorAIChat />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
         <Route path="/rbac/marketing-head/support" element={<MarketingHeadSupport />} />
         {/* Dean role removed - use Department Head instead */}

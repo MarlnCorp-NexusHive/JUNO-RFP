@@ -20,21 +20,6 @@ function verify(payload, header, secret) {
   });
 }
 
-async function markProcessedIfNew(eventId) {
-  if (!eventId) return true;
-  try {
-    const { getStore } = await import("@netlify/blobs");
-    const st = getStore({ name: "stripe-events", consistency: "strong" });
-    const existing = await st.get(eventId);
-    if (existing) return false;
-    await st.set(eventId, new Date().toISOString());
-    return true;
-  } catch {
-    // If Blobs is unavailable in local dev/test, proceed without blocking webhook ack.
-    return true;
-  }
-}
-
 export default async (req) => {
   if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
   const payload = await req.text();
@@ -52,41 +37,29 @@ export default async (req) => {
     return new Response("invalid event payload", { status: 400 });
   }
 
-  const isNew = await markProcessedIfNew(evt.id);
-  if (!isNew) {
-    return new Response(JSON.stringify({ received: true, duplicate: true }), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    });
-  }
-
-  switch (evt.type) {
-    case "checkout.session.completed":
-      console.log("New subscription", {
-        session: o.id,
-        customer: o.customer,
-        email: o.customer_details?.email,
-        plan: o.metadata?.plan,
-        period: o.metadata?.period,
+  // Notifications only trigger reconciliation. The backend reads the CURRENT
+  // subscription and price from Stripe, not status/plan from the event payload.
+  let subscription;
+  if (evt.type.startsWith("customer.subscription.")) subscription = o.id;
+  else if (evt.type.startsWith("checkout.session.")) subscription = o.subscription;
+  else if (evt.type.startsWith("invoice.")) subscription = o.parent?.subscription_details?.subscription ?? o.subscription;
+  if (subscription) {
+    const id = typeof subscription === "string" ? subscription : subscription.id;
+    if (!/^sub_[A-Za-z0-9]+$/.test(id || "")) return new Response("invalid subscription", { status: 400 });
+    const secret = process.env.JUNO_BILLING_BRIDGE_SECRET || "";
+    try {
+      const url = new URL("/billing/stripe/reconcile", process.env.JUNO_BILLING_BACKEND_URL);
+      if (url.protocol !== "https:" || secret.length < 32) throw new Error("not configured");
+      const response = await fetch(url, {
+        method: "POST", redirect: "error", signal: AbortSignal.timeout(18000),
+        headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
+        body: JSON.stringify({ subscriptionId: id }),
       });
-      break;
-    case "customer.subscription.updated":
-      console.log("Subscription updated", {
-        subscription: o.id,
-        customer: o.customer,
-        status: o.status,
-        cancel_at_period_end: o.cancel_at_period_end,
-      });
-      break;
-    case "invoice.paid":
-      console.log("Invoice paid", { invoice: o.id, customer: o.customer, amount: o.amount_paid, currency: o.currency });
-      break;
-    case "invoice.payment_failed":
-      console.log("Payment failed", { invoice: o.id, customer: o.customer });
-      break;
-    case "customer.subscription.deleted":
-      console.log("Subscription canceled", { subscription: o.id, customer: o.customer });
-      break;
+      if (!response.ok || typeof (await response.json()).linked !== "boolean") throw new Error("not reconciled");
+    } catch {
+      // Do not mark the event processed before the durable commit; Stripe must retry.
+      return new Response("reconciliation unavailable", { status: 503 });
+    }
   }
   return new Response(JSON.stringify({ received: true }), { status: 200, headers: { "content-type": "application/json" } });
 };

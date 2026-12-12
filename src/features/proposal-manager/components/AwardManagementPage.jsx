@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -343,9 +344,9 @@ export default function AwardManagementPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/app/project-workspace" className={GRANARY_BTN_SECONDARY}>
+          {canAccess("projectWorkspace") && <Link to="/app/project-workspace" className={GRANARY_BTN_SECONDARY}>
             {t("proposalManager.projectWorkspace")}
-          </Link>
+          </Link>}
           {trialMode ? (
             <button type="button" className={GRANARY_BTN_PRIMARY} onClick={() => setAdding(true)}>
               <FiPlus className="h-4 w-4" aria-hidden />

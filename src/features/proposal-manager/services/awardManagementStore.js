@@ -1,3 +1,4 @@
+import { canAccess, isAccountSession, requireAccess } from "../../../services/entitlements.js";
 /**
  * Tenant-scoped award portfolio for trial / walkthrough.
  * Starts empty (fresh) and grows as the user adds / promotes awards.
@@ -86,6 +87,7 @@ function normalizeBlob(data) {
 }
 
 function readRaw() {
+  if (isAccountSession() && !canAccess("postAward")) return normalizeBlob({});
   try {
     const raw = localStorage.getItem(storageKey());
     if (!raw) return { ...EMPTY, awards: [] };
@@ -101,6 +103,7 @@ async function persistCompanyWide(data) {
 }
 
 function writeRaw(data) {
+  if (isAccountSession()) requireAccess("postAward");
   const next = normalizeBlob(data);
   try {
     localStorage.setItem(storageKey(), JSON.stringify(next));

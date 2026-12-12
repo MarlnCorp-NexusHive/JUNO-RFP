@@ -1,3 +1,4 @@
+import { canCreateWorkspace, isAccountSession } from "./entitlements.js";
 /**
  * RFP collaboration API (backend in-memory). After login, pass `Authorization: Bearer <token>`
  * on every request (token is the user id).
@@ -73,7 +74,15 @@ export const rfpCollab = {
 
   listAuditors: (token) => API.get(`${C}/auditors`, auth(token)),
   listWorkspaces: (token) => API.get(`${C}/workspaces`, auth(token)),
-  createWorkspace: (token, body) => API.post(`${C}/create-workspace`, body, auth(token)),
+  createWorkspace: async (token, body) => {
+    if (isAccountSession()) {
+      const { data } = await rfpCollab.listWorkspaces(token);
+      if (!canCreateWorkspace(Array.isArray(data.workspaces) ? data.workspaces.length : null)) {
+        throw new Error("Your plan or role does not allow another workspace.");
+      }
+    }
+    return API.post(`${C}/create-workspace`, body, auth(token));
+  },
   getWorkspace: (token, workspaceId) =>
     API.get(`${C}/workspace/${workspaceId}`, auth(token)),
   assignQuestion: (token, body) => API.post(`${C}/assign-question`, body, auth(token)),

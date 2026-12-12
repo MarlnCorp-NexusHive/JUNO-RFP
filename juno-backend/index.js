@@ -52,6 +52,8 @@ import { registerPricingAiRoutes } from "./pricingAiService.js";
 import { registerPursuitLifecycleAiRoutes } from "./pursuitLifecycleAiService.js";
 import { DOCUMENT_QA_SYSTEM_PROMPT } from "./documentQaPrompt.js";
 import { registerTrialSystem } from "./trial/index.js";
+import { scopedWorkspaceKey } from "./trial/routeEntitlements.js";
+import { registerSubscriptionRoutes } from "./subscriptionRoutes.js";
 import { metricsMiddleware, registerMonitoringRoutes } from "./monitoring/metricsService.js";
 import { redactPiiDeep } from "./utils/piiRedact.js";
 import { instrumentOpenAiForTrialSettings } from "./trial/aiUsageTelemetry.js";
@@ -270,6 +272,7 @@ if (IS_PROD && !(process.env.ADMIN_METRICS_TOKEN || process.env.METRICS_TOKEN)) 
 }
 
 registerTrialSystem(app);
+registerSubscriptionRoutes(app);
 
 initCollaboration(openai);
 initCalendar();
@@ -635,7 +638,7 @@ app.post("/extract-structured-data", async (req, res) => {
       const ws = String(workspaceId).trim();
       const doc = String(documentId).trim();
       if (ws && doc) {
-        storeStructuredData(ws, doc, result);
+        storeStructuredData(scopedWorkspaceKey(req, ws), doc, result);
       }
     }
 
@@ -652,7 +655,7 @@ app.get("/get-tables/:workspaceId", (req, res) => {
     if (!workspaceId || typeof workspaceId !== "string") {
       return res.status(400).json({ error: "workspaceId is required" });
     }
-    const data = getStructuredDataForWorkspace(workspaceId);
+    const data = getStructuredDataForWorkspace(scopedWorkspaceKey(req, workspaceId));
     res.json(data);
   } catch (err) {
     console.error("GET TABLES ERROR:", err.message);
@@ -672,7 +675,7 @@ app.post("/workspace-document/:workspaceId", (req, res) => {
     if (!model || typeof model !== "object") {
       return res.status(400).json({ error: 'Request body must include object field "document"' });
     }
-    const saved = saveWorkspaceDocument(workspaceId, model);
+    const saved = saveWorkspaceDocument(scopedWorkspaceKey(req, workspaceId), model);
     res.json({ workspaceId, document: saved });
   } catch (err) {
     console.error("SAVE WORKSPACE DOCUMENT ERROR:", err.message);
@@ -684,7 +687,7 @@ app.get("/workspace-document/:workspaceId", (req, res) => {
   try {
     const { workspaceId } = req.params;
     if (!workspaceId) return res.status(400).json({ error: "workspaceId is required" });
-    const existing = getWorkspaceDocument(workspaceId);
+    const existing = getWorkspaceDocument(scopedWorkspaceKey(req, workspaceId));
     if (!existing) return res.status(404).json({ error: "Workspace document not found" });
     res.json({ workspaceId, document: existing });
   } catch (err) {
@@ -698,7 +701,7 @@ app.post("/workspace-document/:workspaceId/seed", (req, res) => {
     const { workspaceId } = req.params;
     const { questions = [], answers = {} } = req.body || {};
     if (!workspaceId) return res.status(400).json({ error: "workspaceId is required" });
-    const doc = ensureWorkspaceDocument(workspaceId, questions, answers);
+    const doc = ensureWorkspaceDocument(scopedWorkspaceKey(req, workspaceId), questions, answers);
     res.json({ workspaceId, document: doc });
   } catch (err) {
     console.error("SEED WORKSPACE DOCUMENT ERROR:", err.message);
@@ -729,7 +732,7 @@ app.get("/export-document/:workspaceId", async (req, res) => {
       })();
       const { buffer, filename, contentType, appliedReplacements, mergeMode } = await buildStyledWorkspaceDocx(
         openai,
-        workspaceId,
+        scopedWorkspaceKey(req, workspaceId),
         issuerDisplayName ? { issuerDisplayName } : {},
       );
       res.setHeader("Content-Type", contentType);
@@ -744,7 +747,7 @@ app.get("/export-document/:workspaceId", async (req, res) => {
       return;
     }
 
-    const { buffer, filename, contentType } = await buildWorkspaceDocumentDocx(workspaceId);
+    const { buffer, filename, contentType } = await buildWorkspaceDocumentDocx(scopedWorkspaceKey(req, workspaceId));
     res.setHeader("Content-Type", contentType);
     res.setHeader("Content-Disposition", attachmentContentDisposition(filename));
     res.send(buffer);
@@ -778,6 +781,8 @@ function approxBase64Bytes(b64) {
  */
 app.post("/workspace/email-document", async (req, res) => {
   try {
+    if (!req.trialTenantFull || req.trialTenant?.permanent)
+      return res.status(403).json({ error: "The public sample cannot send email.", code: "demo_email_disabled" });
     if (!isEmailConfigured()) {
       return res.status(503).json({
         error: "Email is not configured on the server (RESEND_API_KEY).",
@@ -826,14 +831,14 @@ app.post("/workspace/email-document", async (req, res) => {
             : "";
         const built = await buildStyledWorkspaceDocx(
           openai,
-          workspaceId,
+          scopedWorkspaceKey(req, workspaceId),
           issuerDisplayName ? { issuerDisplayName } : {},
         );
         contentBase64 = Buffer.from(built.buffer).toString("base64");
         filename = built.filename || `styled-response-${workspaceId}.docx`;
         contentType = built.contentType || "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
       } else {
-        const built = await buildWorkspaceDocumentDocx(workspaceId);
+        const built = await buildWorkspaceDocumentDocx(scopedWorkspaceKey(req, workspaceId));
         contentBase64 = Buffer.from(built.buffer).toString("base64");
         filename = built.filename || `response-${workspaceId}.docx`;
         contentType = built.contentType || "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -878,8 +883,8 @@ app.post("/workspace/email-document", async (req, res) => {
   }
 });
 
-app.get("/workspace/email-status", (_req, res) => {
-  res.json({ configured: isEmailConfigured() });
+app.get("/workspace/email-status", (req, res) => {
+  res.json({ configured: Boolean(req.trialTenantFull && !req.trialTenant?.permanent && isEmailConfigured()) });
 });
 
 /* ================= CONTENT HUB → WORK DOCUMENT (DOCX) ================= */

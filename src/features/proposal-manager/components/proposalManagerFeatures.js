@@ -1,3 +1,5 @@
+import { canAccess, isAccountSession } from "../../../services/entitlements.js";
+
 /** Hub ids for Guided navigation (Find / Respond / Manage / Account). */
 export const PROPOSAL_MANAGER_HUBS = [
   {
@@ -51,6 +53,7 @@ export const proposalManagerFeatures = [
   { label: "proposalManager.topology", icon: "🧭", route: "/app/topology", description: "Customer infrastructure topography with JUNO overlay and RFP legends", hub: "respond" },
   { label: "proposalManager.bidVault", icon: "📦", route: "/app/bid-vault", description: "Bid repository and submissions", hub: "respond" },
   { label: "proposalManager.scoring", icon: "🏅", route: "/app/scoring", description: "Go/No-Go qualification % (timeline, resources, RFP questions) plus win/loss leaderboard", hub: "manage" },
+  { label: "proposalManagerScoring.tabGoNoGo", icon: "🚦", route: "/app/go-no-go", description: "Qualify an opportunity before deciding whether to bid.", hub: "manage" },
   { label: "proposalManager.colorReviews", icon: "🎨", route: "/app/color-reviews", description: "Color-team reviews (Blue, Pink, Red, Green, Gold) with scoring and Approver sign-off", hub: "manage" },
   { label: "proposalManager.winSlide", icon: "🖼️", route: "/app/win-slide", description: "Post-selection win slide: POV, proof, and who we won or lost against", hub: "manage" },
   { label: "proposalManager.captureStrategy", icon: "🗺️", route: "/app/capture-strategy", description: "Capture strategy and planning", hub: "find", hidden: true },
@@ -68,6 +71,36 @@ export function getHubById(hubId) {
   return PROPOSAL_MANAGER_HUBS.find((h) => h.id === hubId) || null;
 }
 
+const routeCapabilities = {
+  grants: "grantDiscovery", "go-no-go": "workspace", "grant-pipeline": "grantPipeline", "source-docs": "workspace", workspace: "workspace",
+  "company-intelligence": "grantDiscovery", "competitive-intelligence": "grantDiscovery", team: "collaboration",
+  "rfp-collaboration": "collaboration", "technical-solutioning": "drafting", "bid-vault": "winLossAnalytics",
+  "win-slide": "exportPptx", "content-hub": "drafting", "user-management": "workspace", settings: "workspace",
+  dashboard: "executiveDashboard", "award-management": "postAward", "project-workspace": "projectWorkspace",
+  scoring: "scoring", "color-reviews": "colorReviews", pricing: "pricing", communication: "inbox",
+  "meetings-calendar": "teamCalendar", compliance: "compliance",
+};
+
+/** One policy for direct links, classic sidebar, guided cards and counts. */
+export function canOpenAppRoute(pathname) {
+  let path;
+  try { path = decodeURIComponent(String(pathname)).toLowerCase().split(/[?#]/)[0].replace(/\/+$/, ""); }
+  catch { return false; }
+  if (!isAccountSession()) return canAccess("workspace") && !isHiddenFeatureRoute(path);
+  if (path === "/app" || /^\/app\/home(?:\/(?:find|respond|manage|account))?$/.test(path)) return true;
+  const feature = proposalManagerFeatures.find(f => f.route === path || (f.matchPrefix && path.startsWith(`${f.route}/`)));
+  if (!feature) return path === "/app/ai-chat" && canAccess("sageAi");
+  const slug = feature.route.slice(5);
+  if (slug === "topology" || (feature.hidden && slug !== "compliance")) return false;
+  const capability = routeCapabilities[slug];
+  return slug === "help-support" || Boolean(capability && canAccess(capability));
+}
+
+export function availableAppFeatures() {
+  return proposalManagerFeatures.filter(f => canOpenAppRoute(f.route) &&
+    (f.route !== "/app/go-no-go" || !canAccess("scoring")));
+}
+
 export function isHiddenFeatureRoute(pathname) {
   const path = String(pathname || "");
   return proposalManagerFeatures.some(
@@ -75,8 +108,8 @@ export function isHiddenFeatureRoute(pathname) {
   );
 }
 
-export function featuresForHub(hubId, features = proposalManagerFeatures) {
-  return features.filter((f) => f.hub === hubId && !f.hidden);
+export function featuresForHub(hubId, features = availableAppFeatures()) {
+  return features.filter((f) => f.hub === hubId && canOpenAppRoute(f.route));
 }
 
 /** Resolve which hub owns the current path (null on /app/home root). */

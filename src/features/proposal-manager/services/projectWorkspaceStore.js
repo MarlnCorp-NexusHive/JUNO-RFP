@@ -1,3 +1,4 @@
+import { canAccess, isAccountSession, requireAccess } from "../../../services/entitlements.js";
 /**
  * Tenant-scoped project workspace (projects, tasks, status updates) for trial / walkthrough.
  * Starts empty (fresh) and grows as the user creates projects and tasks.
@@ -204,6 +205,7 @@ function normalizeBlob(data) {
 }
 
 function readRaw() {
+  if (isAccountSession() && !canAccess("projectWorkspace")) return emptyBlob();
   try {
     const raw = localStorage.getItem(storageKey());
     if (!raw) return emptyBlob();
@@ -219,6 +221,7 @@ async function persistCompanyWide(data) {
 }
 
 function writeRaw(data) {
+  if (isAccountSession()) requireAccess("projectWorkspace");
   const next = normalizeBlob(data);
   try {
     localStorage.setItem(storageKey(), JSON.stringify(next));

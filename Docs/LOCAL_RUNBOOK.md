@@ -220,4 +220,4 @@ http://localhost:5173/login
 # demo → proposal_manager / Proposal_manager@2026
 ```
 
-Questions: ask in the team channel or check `.env.example` and `website/README.md` for deploy/Stripe details.
+Questions: ask in the team channel or check `.env.example` and `website/README.md` for deploy/Stripe details (payment method picker, Apple Pay / Visa via Stripe, and PayPal/Square/Stax stubs).

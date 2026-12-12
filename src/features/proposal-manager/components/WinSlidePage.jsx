@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FiDownload, FiLayout, FiZap, FiFileText } from "react-icons/fi";
@@ -307,7 +308,7 @@ export default function WinSlidePage() {
             <button
               type="button"
               onClick={downloadDeck}
-              disabled={exporting}
+              disabled={exporting || !canAccess("exportPptx")}
               className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
             >
               <FiDownload className="h-4 w-4" />

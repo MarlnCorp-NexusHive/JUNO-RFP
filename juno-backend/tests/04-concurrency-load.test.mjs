@@ -8,8 +8,7 @@ const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "juno-load-test-"));
 process.env.TRIAL_DATA_PATH = path.join(tmpRoot, "trial-tenants.json");
 
 import {
-  registerTrialSignup,
-  confirmTrialEmail,
+  createTrialTenant,
   findUserByEmail,
   findTenantById,
   verifyPasswordAsync,
@@ -25,15 +24,9 @@ import {
   invalidateFeaturesDbCache,
 } from "../trial/featureStore.js";
 
-test.after(() => {
-  try {
-    flushTrialDbSync();
-    flushFeaturesDbSync();
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
-  } catch {
-    /* ignore */
-  }
-});
+// Atomic writers can still be finishing their async rename when test.after fires.
+// Remove the fixture after all pending I/O and beforeExit persistence hooks finish.
+process.once("exit", () => fs.rmSync(tmpRoot, { recursive: true, force: true }));
 
 test("60 simultaneous user logins + 120 concurrent feature ops complete without hanging or losing sessions", async () => {
   invalidateTrialDbCache();
@@ -46,14 +39,12 @@ test("60 simultaneous user logins + 120 concurrent feature ops complete without 
   for (let i = 0; i < USER_COUNT; i++) {
     const email = `loaduser${i}@company${i % 6}.com`;
     const password = `LoadTestPass!${i}`;
-    const res = registerTrialSignup({
+    const res = createTrialTenant({
       contactName: `Load User ${i}`,
       email,
       password,
       companyName: `Load Company ${i % 6}`,
-      privacyAccepted: true,
     });
-    confirmTrialEmail(res.confirmToken);
     users.push({ email, password, tenantId: res.tenant.id });
   }
 

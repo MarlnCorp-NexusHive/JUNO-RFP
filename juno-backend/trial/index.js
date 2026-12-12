@@ -1,7 +1,8 @@
 import fs from "fs";
 import path from "path";
-import { attachTrialContext, meterTrialAi } from "./authMiddleware.js";
-import { aiSettingsRouter, attachAiRequestContext } from "./aiUsageTelemetry.js";
+import { attachTrialContext, meterTrialAi, requireCapability } from "./authMiddleware.js";
+import { protectProductRoutes } from "./routeEntitlements.js";
+import { aiSettingsRouter } from "./aiUsageTelemetry.js";
 import { activityRouter, recordTrialActivityMiddleware } from "./activityFeed.js";
 import { documentVersionsRouter } from "./documentVersions.js";
 import { contentHubRouter } from "./contentHubRoutes.js";
@@ -18,18 +19,17 @@ import {
 } from "./tenantStore.js";
 import { purgeTenantSatelliteData } from "../privacy/purgeTenantData.js";
 import { logger } from "../utils/logger.js";
+import { getStructuredTemplateById } from "../rfpDocumentBuilder.js";
 
 /** AI / generative routes that should count against trial quotas when a trial token is present. */
 const METERED_PATH_PREFIXES = [
   "/generate-answer",
-  "/generate-rfp-document",
   "/ask-with-file",
   "/ask-with-context",
   "/structure-rfp-requirements",
   "/company-intelligence-remote",
   "/competitive-intelligence-enrich",
   "/generate-company-profile",
-  "/generate-work-document",
   "/generate-slide-deck",
   "/extract-dates",
   "/extract-qas",
@@ -42,8 +42,16 @@ const METERED_PATH_PREFIXES = [
   "/grants/brief/",
 ];
 
-function isMeteredPath(url = "") {
-  const p = String(url).split("?")[0];
+export function isMeteredRequest(req) {
+  const p = String(req.path || req.url).split("?")[0].toLowerCase().replace(/\/+$/, "");
+  if (req.method === "OPTIONS") return false;
+  if (req.method === "GET" || req.method === "HEAD") {
+    return p === "/test-ai" || (p.startsWith("/export-document/") &&
+      (req.query.style === "styled" || ["1", "true"].includes(req.query.styled)));
+  }
+  if (p === "/generate-rfp-document") return !!getStructuredTemplateById(req.body?.selectedTemplate);
+  if (p === "/workspace/email-document") return String(req.body?.kind || "").trim().toLowerCase() === "styled";
+  if (p === "/extract-structured-data" && req.body?.skipAi) return false;
   return METERED_PATH_PREFIXES.some((prefix) => p === prefix || p.startsWith(prefix));
 }
 
@@ -171,18 +179,17 @@ export function registerTrialSystem(app) {
   setInterval(runRetentionPurge, retentionHours * 60 * 60 * 1000).unref?.();
 
   app.use(attachTrialContext);
-  app.use(attachAiRequestContext);
   app.use(recordTrialActivityMiddleware);
   app.use("/trial/auth", trialRoutes);
   app.use("/trial/features", featureRoutes);
-  app.use("/trial/settings", aiSettingsRouter);
-  app.use("/trial/activity", activityRouter);
-  app.use("/trial/documents", documentVersionsRouter);
-  app.use("/trial/content-hub", contentHubRouter);
+  app.use("/trial/settings", requireCapability("workspace"), aiSettingsRouter);
+  app.use("/trial/activity", requireCapability("collaboration"), activityRouter);
+  app.use("/trial/documents", requireCapability("versionHistory"), documentVersionsRouter);
+  app.use("/trial/content-hub", requireCapability("drafting"), contentHubRouter);
+  protectProductRoutes(app);
 
   app.use((req, res, next) => {
-    if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return next();
-    if (!isMeteredPath(req.path || req.url)) return next();
+    if (!isMeteredRequest(req)) return next();
     return meterTrialAi(req, res, next);
   });
 

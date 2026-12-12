@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 import React, { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import mammoth from "mammoth";
@@ -568,7 +569,7 @@ export default function SourceDocsPage() {
         await syncSourceDocDeadlinesForDoc(patched);
 
         // Deep AI parse: synopsis (all users) + Bid Vault/Compliance/dashboard (trial)
-        if (doc.folder !== "boilerplate" && (documentText || "").trim().length > 40) {
+        if (canAccess("executiveDashboard") && doc.folder !== "boilerplate" && (documentText || "").trim().length > 40) {
           setDocs((prev) =>
             prev.map((d) => (d.id === doc.id ? { ...d, ...patched, synopsisStatus: "scanning" } : d)),
           );

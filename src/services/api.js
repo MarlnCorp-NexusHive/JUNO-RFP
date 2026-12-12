@@ -1,5 +1,8 @@
 import axios from "axios";
-import { endTabSession } from "./tabSessionManager.js";
+import { endTabSession, validateTabSession } from "./tabSessionManager.js";
+import { accountScope, requireAccess } from "./entitlements.js";
+import { getTrialSession } from "./trialAuthSession.js";
+import { isProtectedProductPath } from "../../juno-backend/planPolicy.js";
 
 /* ================= BASE API ================= */
 
@@ -28,7 +31,39 @@ const API = axios.create({
   timeout: 600_000,
 });
 
+// Product endpoints now also authenticate demo requests. Exchange credentials only
+// for a signed-in local demo user; a missing/expired account must never fall back to demo.
+let demoAuth;
+const transport = axios.getAdapter(API.defaults.adapter);
+API.defaults.adapter = async config => {
+  if (config.accountScope || !isProtectedProductPath(config.url) || config.headers.Authorization) return transport(config);
+  const validation = validateTabSession();
+  if (!validation.valid) return transport(config);
+  const user = JSON.parse(localStorage.getItem("rbac_current_user") || "null");
+  if (!user || user.isTrialUser || accountScope()) throw new Error("Please sign in again.");
+  const pm = user.role === "Proposal Manager";
+  const email = user.collabEmail || (pm ? (import.meta.env.VITE_COLLAB_PM_EMAIL || "jordan@juno") : "aiyana@juno");
+  const password = user.collabPassword || (pm ? (import.meta.env.VITE_COLLAB_PM_PASSWORD || "pm123") : "aud123");
+  if (!email || !password) return transport(config);
+  const id = validation.session.sessionId;
+  if (demoAuth?.id !== id) {
+    demoAuth = { id, promise: axios.post("/rfp-collab/auth/login", { email, password },
+      { baseURL: API.defaults.baseURL, timeout: 20_000 }).then(r => r.data.token) };
+  }
+  try {
+    const token = await demoAuth.promise;
+    if (validateTabSession().session?.sessionId !== id || accountScope()) throw new Error("Account changed.");
+    config.headers.Authorization = `Bearer ${token}`;
+    return await transport(config);
+  } catch (error) {
+    if (demoAuth?.id === id && (!error.response || error.response.status === 401)) demoAuth = null;
+    throw error;
+  }
+};
+
 API.interceptors.request.use((config) => {
+  config.accountScope = accountScope();
+  config.accountToken = getTrialSession()?.token;
   try {
     const url = String(config.url || "");
     // Collab uses its own Bearer tokens — except trial bootstrap/sync endpoints, which need the trial JWT.
@@ -50,9 +85,12 @@ API.interceptors.request.use((config) => {
     /* ignore */
   }
   return config;
-});
+}, undefined, { synchronous: true });
 
 API.interceptors.response.use((response) => {
+  if (response.config?.accountScope !== accountScope() || response.config?.accountToken !== getTrialSession()?.token) {
+    throw Object.assign(new Error("Account access changed during request."), { code: "account_changed" });
+  }
   try {
     const method = String(response?.config?.method || "").toLowerCase();
     const url = String(response?.config?.url || "");
@@ -277,6 +315,7 @@ export const getWorkspaceDocument = async (workspaceId) => {
 };
 
 export const exportWorkspaceDocument = async (workspaceId) => {
+  requireAccess("exportDocx");
   const res = await API.get(`/export-document/${encodeURIComponent(workspaceId)}`, {
     responseType: "blob",
   });
@@ -285,6 +324,7 @@ export const exportWorkspaceDocument = async (workspaceId) => {
 
 /** Marln DXC-styled template merge (OpenAI + OOXML) — same path as plain export + ?style=styled (proxies reliably). Optional: issuerName = workspace-linked client for template placeholders. */
 export const exportWorkspaceDocumentStyled = async (workspaceId, issuerDisplayName) => {
+  requireAccess("exportDocx");
   const q = new URLSearchParams();
   q.set("style", "styled");
   const name = typeof issuerDisplayName === "string" ? issuerDisplayName.trim() : "";
@@ -318,6 +358,7 @@ export const getWorkspaceEmailStatus = async () => {
  * }} payload
  */
 export const emailWorkspaceDocument = async (payload) => {
+  if (payload?.kind !== "original") requireAccess("exportDocx");
   const res = await API.post("/workspace/email-document", payload || {}, {
     timeout: 120_000,
   });
@@ -341,6 +382,7 @@ async function errorMessageFromBlobResponse(blob, fallback) {
 
 /* ================= SLIDE DECK (Content Hub) ================= */
 export const generateSlideDeck = async ({ question, content, issuerName }) => {
+  requireAccess("exportPptx");
   let res;
   try {
     res = await API.post(
@@ -374,6 +416,7 @@ export const generateSlideDeck = async ({ question, content, issuerName }) => {
 
 /* ================= WORK DOCUMENT (Content Hub) ================= */
 export const generateWorkDocument = async ({ question, content, issuerName }) => {
+  requireAccess("exportDocx");
   let res;
   try {
     res = await API.post(
@@ -545,6 +588,7 @@ export {
 
 /* ================= RFP DOCUMENT ================= */
 export const generateRfpDocument = async (payload) => {
+  requireAccess("exportDocx");
   const res = await API.post("/generate-rfp-document", payload, {
     responseType: "blob",
   });
@@ -585,14 +629,21 @@ export const updateTrialProfile = async ({ name }) => {
 API.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (error.config && (error.config.accountToken !== getTrialSession()?.token || error.config.accountScope !== accountScope())) {
+      return Promise.reject(Object.assign(new Error("Account access changed during request."), { code: "account_changed" }));
+    }
     const status = error?.response?.status;
     const detail = error?.response?.data;
     const code = typeof detail === "object" && !(detail instanceof Blob) ? detail?.code : "";
     const reqUrl = String(error?.config?.url || "");
+    if (status === 403 && getTrialSession() && !reqUrl.includes("/trial/auth/me")) {
+      window.dispatchEvent(new CustomEvent("juno:access-denied", { detail: typeof detail?.error === "string" ? detail.error : undefined }));
+    }
     // Clear expired/revoked trial JWT so the user isn't stuck with a dead token.
     if (
       status === 401 &&
-      (code === "session_expired" || code === "invalid_session" || code === "trial_expired" || code === "tenant_disabled") &&
+      (reqUrl === "/trial/auth/me" || code === "session_expired" || code === "invalid_session" || code === "trial_expired" || code === "tenant_disabled") &&
+      error.config?.accountToken &&
       !reqUrl.includes("/trial/auth/login")
     ) {
       endTabSession({ clearSharedAuth: true, broadcast: true });

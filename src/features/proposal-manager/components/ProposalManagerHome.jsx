@@ -1,26 +1,12 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   PROPOSAL_MANAGER_HUBS,
   featuresForHub,
-  proposalManagerFeatures,
+  availableAppFeatures,
 } from "./proposalManagerFeatures.js";
 import { HubIconBadge } from "./HubIcon.jsx";
-import { parseLocalStorageJson } from "../../../utils/safeStorage.js";
-import { getTrialSession } from "../../../services/trialAuthSession.js";
-
-function visibleFeatures() {
-  const session = getTrialSession();
-  const user = parseLocalStorageJson("rbac_current_user");
-  const trial = Boolean(session?.token || user?.isTrialUser);
-  const visible = proposalManagerFeatures.filter((f) => !f.hidden);
-  if (!trial) return visible;
-  return visible.filter((f) => {
-    const route = String(f.route || "");
-    return !route.includes("/topology") && !route.includes("/capture-strategy");
-  });
-}
 
 /** Corner rounding so the four cells read as one concave tray. */
 const CELL_RADIUS = {
@@ -32,7 +18,7 @@ const CELL_RADIUS = {
 
 export default function ProposalManagerHome() {
   const { t } = useTranslation("common");
-  const features = useMemo(() => visibleFeatures(), []);
+  const features = availableAppFeatures();
 
   return (
     <div className="relative mx-auto flex min-h-[calc(100vh-3rem)] max-w-4xl flex-col justify-center px-2 py-8 sm:px-4">
@@ -59,6 +45,7 @@ export default function ProposalManagerHome() {
         >
           {PROPOSAL_MANAGER_HUBS.map((hub) => {
             const count = featuresForHub(hub.id, features).length;
+            if (!count) return null;
             const isRight = hub.id === "respond" || hub.id === "account";
             const isBottom = hub.id === "manage" || hub.id === "account";
             return (

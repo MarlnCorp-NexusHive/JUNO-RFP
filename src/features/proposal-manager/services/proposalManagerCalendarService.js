@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 import { getDocuments } from "./proposalManagerStorage.js";
 import { calendarApi } from "../../../services/calendarApi.js";
 import {
@@ -137,6 +138,7 @@ export function sourceDocItemsToCalendarEvents() {
 }
 
 function listAwardsForCalendar() {
+  if (!canAccess("postAward")) return [];
   if (isDemoProposalManagerSession()) return DEMO_AWARDS;
   return getAwardManagementData().awards || [];
 }

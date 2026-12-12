@@ -1,0 +1,8 @@
+# Local browser acceptance tests
+From the project root, install the normal root and `juno-backend` dependencies, then run `npm run test:browser`. The runner uses Playwright Core with an installed Chrome, Chromium or Edge. Set `CHROMIUM_PATH` to an executable if the browser is in a nonstandard location. No existing app server, login, API keys, Stripe account or `.env` file is needed.
+
+Run just one or several accounts with `npm run test:browser -- enterprise_pro professional`. Supported names: `team`, `professional`, `reviewer`, `enterprise_pro`, `crm`, `erp`, `trial`, `trial-writer`, `walkthrough`, `demo`.
+
+The runner starts Vite, the real Express entry point from a disposable source-only backend copy, and a loopback stand-in for the OpenAI API. It creates a separate browser context for each login and blocks external browser HTTP requests. All fixture users, the subscription ledger and company data live under a generated temporary directory removed at teardown. It never uses the working copy's tenant database or a developer's browser profile.
+
+The matrix tests sidebar entries and bookmarked URLs; actual DOCX/PPTX downloads; the print popup and its PDF rendered by Chromium; authorized and unauthorized review controls; project conversion from a cold browser, including an existing colleague's project and retry; distinct contracted Custom permissions; trial, walkthrough and demo navigation. Settings checkout calls the real backend and Netlify function with fixture Stripe responses. Tests check the signed tenant and selected price, an upstream failure, retry/double-click behavior, and navigation to an intercepted hosted checkout URL. No live payment or webhook is sent.

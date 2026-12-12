@@ -6,6 +6,22 @@ import {
   recordAiUsage,
   resolveSession,
 } from "./tenantStore.js";
+import { getSubscription } from "../subscriptionLedger.js";
+import { hasCapability, resolveEntitlements } from "../planPolicy.js";
+import { aiOperation } from "./aiOperation.js";
+
+export function userEntitlements(user, tenant) {
+  return resolveEntitlements(getSubscription(tenant.id), user, tenant);
+}
+
+export const denyCapability = (res, capability) => res.status(403).json({
+  error: "This feature is not available for your plan or role.", code: "feature_forbidden", capability,
+});
+
+export function requireCapability(capability) {
+  return (req, res, next) => requireTrialAuth(req, res, () =>
+    hasCapability(req.entitlements, capability) ? next() : denyCapability(res, capability));
+}
 
 function extractBearer(req) {
   const header = req.headers.authorization || req.headers.Authorization || "";
@@ -16,17 +32,22 @@ function extractBearer(req) {
 }
 
 /** Attach trial context when a valid trial token is present. Never blocks demo (no token). */
-export function attachTrialContext(req, _res, next) {
+export function attachTrialContext(req, res, next) {
   const token = extractBearer(req);
   if (!token) return next();
+  res.setHeader("Cache-Control", "private, no-store");
   const resolved = resolveSession(token);
-  if (!resolved) return next();
+  if (!resolved) {
+    req.trialAuthError = { code: "invalid_session", message: "Invalid session" };
+    return next();
+  }
   if (resolved.invalid) {
     req.trialAuthError = resolved;
     return next();
   }
   req.trialToken = token;
-  req.trialUser = publicUser(resolved.user);
+  req.entitlements = userEntitlements(resolved.user, resolved.tenant);
+  req.trialUser = { ...publicUser(resolved.user), entitlements: req.entitlements };
   req.trialTenant = publicTenant(resolved.tenant);
   req.tenantId = resolved.tenant.id;
   req.trialTenantFull = resolved.tenant;
@@ -35,9 +56,9 @@ export function attachTrialContext(req, _res, next) {
 
 /**
  * For metered AI routes:
- * - No trial token → demo mode, allow (unchanged)
+ * - No customer tenant or a public walkthrough → no billed requests
  * - Invalid/expired trial token → 401
- * - Valid trial → enforce quota, then record usage after successful response start
+ * - Valid customer → reserve one request at its first provider dispatch, not at HTTP completion
  */
 export function meterTrialAi(req, res, next) {
   if (req.trialAuthError) {
@@ -46,8 +67,12 @@ export function meterTrialAi(req, res, next) {
       code: req.trialAuthError.code || "trial_auth_error",
     });
   }
-  if (!req.trialTenantFull) return next();
+  if (!req.trialTenantFull || req.trialTenantFull.permanent || req.trialTenantFull.neverExpires ||
+      req.trialTenantFull.walkthrough)
+    return res.status(403).json({ code: "demo_ai_disabled", error: "Live AI is not available in the public sample." });
 
+  if (!hasCapability(req.entitlements, "sageAi")) return denyCapability(res, "sageAi");
+  const tenantId = req.trialTenantFull.id;
   const quota = assertAiQuota(req.trialTenantFull);
   if (!quota.ok) {
     return res.status(429).json({
@@ -57,35 +82,17 @@ export function meterTrialAi(req, res, next) {
     });
   }
 
-  const tenantId = req.trialTenantFull.id;
-  const originalJson = res.json.bind(res);
   let recorded = false;
-  res.json = (body) => {
-    if (!recorded && res.statusCode < 400) {
+  return aiOperation.run({
+    tenantId, user: req.trialUser, path: req.originalUrl || req.url,
+    reserve() {
+      if (recorded) return;
+      const current = assertAiQuota(req.trialTenantFull);
+      if (!current.ok) throw Object.assign(new Error(current.message), { code: current.code, statusCode: 429 });
+      recordAiUsage(tenantId, 1);
       recorded = true;
-      try {
-        recordAiUsage(tenantId, 1);
-      } catch (err) {
-        console.warn("[trial] usage record failed:", err.message);
-      }
-    }
-    return originalJson(body);
-  };
-
-  const originalSend = res.send.bind(res);
-  res.send = (body) => {
-    if (!recorded && res.statusCode < 400) {
-      recorded = true;
-      try {
-        recordAiUsage(tenantId, 1);
-      } catch (err) {
-        console.warn("[trial] usage record failed:", err.message);
-      }
-    }
-    return originalSend(body);
-  };
-
-  next();
+    },
+  }, next);
 }
 
 export function requireTrialAuth(req, res, next) {

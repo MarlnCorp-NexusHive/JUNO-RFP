@@ -4,30 +4,16 @@ import { useTranslation } from "react-i18next";
 import {
   getHubById,
   featuresForHub,
-  proposalManagerFeatures,
+  availableAppFeatures,
 } from "./proposalManagerFeatures.js";
 import { HubIconBadge } from "./HubIcon.jsx";
-import { parseLocalStorageJson } from "../../../utils/safeStorage.js";
-import { getTrialSession } from "../../../services/trialAuthSession.js";
-
-function visibleFeatures() {
-  const session = getTrialSession();
-  const user = parseLocalStorageJson("rbac_current_user");
-  const trial = Boolean(session?.token || user?.isTrialUser);
-  const visible = proposalManagerFeatures.filter((f) => !f.hidden);
-  if (!trial) return visible;
-  return visible.filter((f) => {
-    const route = String(f.route || "");
-    return !route.includes("/topology") && !route.includes("/capture-strategy");
-  });
-}
 
 export default function ProposalManagerHubPage() {
   const { hubId } = useParams();
   const { t } = useTranslation("common");
   const navigate = useNavigate();
   const hub = getHubById(hubId);
-  const features = useMemo(() => visibleFeatures(), []);
+  const features = availableAppFeatures();
   const tools = useMemo(
     () => (hub ? featuresForHub(hub.id, features) : []),
     [hub, features],

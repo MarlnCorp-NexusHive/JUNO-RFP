@@ -1,3 +1,4 @@
+import { canAccess, isAccountSession, requireAccess } from "../../../services/entitlements.js";
 import { scopedStorageKey, isScopedStorageEventKey } from "../../../services/tenantScopedStorage.js";
 import {
   canUseTrialFeatures,
@@ -180,6 +181,7 @@ function normalizeBlob(data) {
 }
 
 function readRaw() {
+  if (isAccountSession() && !canAccess("pricing")) return normalizeBlob({});
   try {
     const raw = localStorage.getItem(storageKey());
     if (!raw) {
@@ -209,6 +211,7 @@ async function persistCompanyWide(data) {
 }
 
 function writeRaw(data) {
+  if (isAccountSession()) requireAccess("pricing");
   const next = normalizeBlob(data);
   localStorage.setItem(storageKey(), JSON.stringify(next));
   try {

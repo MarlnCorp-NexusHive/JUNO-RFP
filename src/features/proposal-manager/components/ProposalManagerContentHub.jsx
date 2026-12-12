@@ -1,3 +1,5 @@
+import { canAccess } from "../../../services/entitlements.js";
+import { printResponse } from "../../../services/printResponse.js";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useLocation } from "react-router-dom";
 import {
@@ -236,12 +238,12 @@ export default function ProposalManagerContentHub() {
     }
   };
 
-  const canGenerateSlides =
+  const canGenerateSlides = canAccess("exportPptx") &&
     response &&
     !response.startsWith("[Error]") &&
     response.trim().length >= MIN_SLIDE_CONTENT_CHARS;
 
-  const canGenerateWorkDocument =
+  const canGenerateWorkDocument = canAccess("exportDocx") &&
     response &&
     !response.startsWith("[Error]") &&
     response.trim().length >= MIN_WORK_DOC_CHARS;
@@ -426,6 +428,12 @@ export default function ProposalManagerContentHub() {
                   {t("proposalManagerContentHub.aiAssistant.responseLabel")}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
+                  {canAccess("exportPdf") && !response.startsWith("[Error]") && (
+                    <button type="button" className="rounded-lg border px-3 py-1.5 text-xs font-medium"
+                      onClick={() => { try { printResponse(question, response); } catch (e) { setWorkDocError(e.message); } }}>
+                      Print / Save as PDF
+                    </button>
+                  )}
                   {canGenerateWorkDocument ? (
                     <button
                       type="button"
@@ -485,7 +493,7 @@ export default function ProposalManagerContentHub() {
                   {slideError}
                 </p>
               ) : null}
-              {(canGenerateWorkDocument || canGenerateSlides) && !slideLoading && !workDocLoading ? (
+              {canGenerateWorkDocument && canGenerateSlides && !slideLoading && !workDocLoading ? (
                 <p className="mt-2 text-xs text-gray-500 dark:text-gray-400 border-t border-gray-200/80 dark:border-gray-600 pt-2">
                   {t("proposalManagerContentHub.aiAssistant.exportHint")}
                 </p>

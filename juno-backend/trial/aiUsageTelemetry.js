@@ -1,14 +1,12 @@
-import { AsyncLocalStorage } from "node:async_hooks";
+import { aiOperation } from "./aiOperation.js";
 import { Router } from "express";
 import { requireTrialAuth } from "./authMiddleware.js";
+import { normalizeRole } from "../planPolicy.js";
 import {
-  deleteTenantFeature,
   getTenantFeature,
   putTenantFeature,
 } from "./featureStore.js";
-import { listUsersForTenant } from "./tenantStore.js";
-
-const aiRequestContext = new AsyncLocalStorage();
+import { getUsageSnapshot, listUsersForTenant } from "./tenantStore.js";
 
 const DEFAULT_PRICES = {
   "gpt-6.1-sol": { in: 2, cin: 0.1, out: 10 },
@@ -145,18 +143,6 @@ function featureLabelForPath(urlPath = "") {
   return "Sage AI";
 }
 
-/** Express middleware: binds active tenant & user into AsyncLocalStorage for OpenAI telemetry. */
-export function attachAiRequestContext(req, _res, next) {
-  if (!req.tenantId) return next();
-  const store = {
-    tenantId: req.tenantId,
-    tenantName: req.trialTenant?.name || "",
-    user: req.trialUser || null,
-    path: req.path || req.url || "",
-  };
-  return aiRequestContext.run(store, () => next());
-}
-
 /** Append a single real AI usage entry into the tenant's persisted settings store. */
 export function recordTenantAiUsage({
   tenantId,
@@ -200,9 +186,7 @@ export function recordTenantAiUsage({
 }
 
 /**
- * Wrap `openai.chat.completions.create` so every AI call made during a trial or
- * walkthrough request is logged in real time to that tenant's backend settings store.
- * Demo requests (no tenantId) are untouched.
+ * Require a metered customer operation even if a future route omits middleware.
  */
 export function instrumentOpenAiForTrialSettings(openai) {
   if (!openai?.chat?.completions?.create || openai.chat.completions.__junoMetered) {
@@ -210,7 +194,9 @@ export function instrumentOpenAiForTrialSettings(openai) {
   }
   const origCreate = openai.chat.completions.create.bind(openai.chat.completions);
   openai.chat.completions.create = async function meteredCreate(params, options) {
-    const store = aiRequestContext.getStore();
+    const store = aiOperation.getStore();
+    if (!store?.tenantId) throw Object.assign(new Error("An authorized AI operation is required."), { code: "ai_scope_required", statusCode: 403 });
+    store.reserve();
     const response = await origCreate(params, options);
     if (store?.tenantId && response && typeof response === "object") {
       const usage = response.usage;
@@ -260,7 +246,11 @@ aiSettingsRouter.get("/", requireTrialAuth, (req, res) => {
   }
 });
 
-aiSettingsRouter.put("/", requireTrialAuth, (req, res) => {
+function requireSettingsManager(req, res, next) {
+  return ["proposal manager", "owner", "admin", "administrator"].includes(normalizeRole(req.trialUser?.role))
+    ? next() : res.status(403).json({ code: "settings_manager_required" });
+}
+aiSettingsRouter.put("/", requireTrialAuth, requireSettingsManager, (req, res) => {
   try {
     const existing = getTenantFeature(req.tenantId, "settings");
     const current = normalizeTenantSettings(existing.data, req.tenantId);
@@ -284,24 +274,23 @@ aiSettingsRouter.put("/", requireTrialAuth, (req, res) => {
   }
 });
 
-aiSettingsRouter.delete("/", requireTrialAuth, (req, res) => {
+aiSettingsRouter.delete("/", requireTrialAuth, requireSettingsManager, (req, res) => {
   try {
-    deleteTenantFeature(req.tenantId, "settings");
-    const fresh = normalizeTenantSettings(null, req.tenantId);
+    const current = getTenantFeature(req.tenantId, "settings");
+    const fresh = normalizeTenantSettings({ log: current.data?.log }, req.tenantId);
+    const saved = putTenantFeature(req.tenantId, "settings", fresh);
     const members = listUsersForTenant(req.tenantId);
     return res.json({
       ok: true,
       tenant: req.trialTenant,
       members,
       data: fresh,
-      updatedAt: null,
+      updatedAt: saved.updatedAt,
     });
   } catch (err) {
     return res.status(500).json({ error: err?.message || "Failed to reset settings" });
   }
 });
-
-const PLAN_TOKENS = { team: 20e6, pro: 40e6, ent: 60e6 };
 
 /** Lightweight live summary for the header meter: this month's tenant usage vs allowance. */
 aiSettingsRouter.get("/usage", requireTrialAuth, (req, res) => {
@@ -315,22 +304,21 @@ aiSettingsRouter.get("/usage", requireTrialAuth, (req, res) => {
     );
     const tok = monthEntries.reduce((s, x) => s + (x.tin || 0) + (x.tout || 0), 0);
     const cost = monthEntries.reduce((s, x) => s + (x.cost || 0), 0);
-    const wsCfg = norm.cfg.ws[tid] || { plan: "pro", topup: 0, cap: 250 };
-    const allow = (PLAN_TOKENS[wsCfg.plan] || PLAN_TOKENS.pro) + (wsCfg.topup || 0);
-    const cap = Number(wsCfg.cap) || 0;
+    const requestQuota = getUsageSnapshot(req.trialTenantFull);
     return res.json({
       ok: true,
       tenantId: tid,
       month: mk,
       tokens: Math.round(tok),
-      allowance: allow,
-      pct: allow ? (tok / allow) * 100 : 0,
+      allowance: null,
+      pct: null,
       cost,
-      cap,
-      capPct: cap ? (cost / cap) * 100 : 0,
+      cap: null,
+      capPct: null,
       calls: monthEntries.length,
-      overage: norm.cfg.overage,
-      blocked: (cap > 0 && cost >= cap) ? "cap" : tok >= allow && norm.cfg.overage === "block" ? "allowance" : "",
+      requestQuota,
+      overage: null,
+      blocked: [requestQuota.dayRemaining, requestQuota.monthRemaining].includes(0) ? "request_limit" : "",
       updatedAt: existing.updatedAt,
     });
   } catch (err) {

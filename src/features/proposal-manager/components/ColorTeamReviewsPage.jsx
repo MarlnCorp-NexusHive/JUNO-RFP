@@ -1,3 +1,6 @@
+import { canAccess } from "../../../services/entitlements.js";
+import { getTrialSession } from "../../../services/trialAuthSession.js";
+import { normalizeRole } from "../../../../juno-backend/planPolicy.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { FiCheck, FiDownload, FiLock, FiPlus, FiUnlock } from "react-icons/fi";
 import { useLocalization } from "../../../hooks/useLocalization.jsx";
@@ -139,6 +142,7 @@ export default function ColorTeamReviewsPage() {
   const [newBuyer, setNewBuyer] = useState("");
   const [newType, setNewType] = useState("grant");
   const [banner, setBanner] = useState("");
+  const [deciding, setDeciding] = useState(false);
 
   const refresh = useCallback(() => setTick((n) => n + 1), []);
 
@@ -183,8 +187,15 @@ export default function ColorTeamReviewsPage() {
   const openCount = pursuit ? countOpenFindings(pursuit) : 0;
   const redScore = pursuit ? computeWeightedRedScore(pursuit) : null;
   const signChecks = pursuit ? getSignOffChecks(pursuit) : [];
-  const canSign = pursuit ? canApprovePursuit(pursuit) : false;
-  const locked = Boolean(pursuit?.locked || pursuit?.approval);
+  const mayApprove = canAccess("approveReviews");
+  const actor = getTrialSession()?.user;
+  const mayAssign = !trial || (mayApprove && ["proposal manager", "owner", "admin", "administrator"].includes(normalizeRole(actor?.role)));
+  const matchesActor = value => Boolean(value && (value === actor?.id || value.trim().toLowerCase() === actor?.email?.toLowerCase()));
+  const assigned = !trial || matchesActor(pursuit?.team?.approver);
+  const canSign = pursuit && mayApprove && assigned && !deciding && canApprovePursuit(pursuit);
+  const canWithdraw = mayApprove && assigned && !deciding &&
+    (!trial || matchesActor(pursuit?.approval?.userId || pursuit?.approval?.by));
+  const locked = Boolean(deciding || pursuit?.locked || pursuit?.approval);
 
   const sectionTitle = (secId) =>
     pursuit?.sections.find((s) => s.id === secId)?.title || secId || "—";
@@ -248,28 +259,30 @@ export default function ColorTeamReviewsPage() {
     refresh();
   };
 
-  const onApprove = () => {
+  const onApprove = async () => {
     if (!pursuit || locked || !canSign) return;
-    mutateApprove(pursuit.id, { demo, by: pursuit.team.approver });
-    flash(
-      pmText(
-        "Approved. Sections are locked and export is enabled.",
-        "تمت الموافقة. الأقسام مقفلة والتصدير مفعّل.",
-        isAr,
-      ),
-    );
-    refresh();
+    setDeciding(true);
+    try {
+      await mutateApprove(pursuit.id, { demo, by: pursuit.team.approver });
+      flash(pmText("Approved. Sections are locked and export is enabled.", "تمت الموافقة. الأقسام مقفلة والتصدير مفعّل.", isAr));
+      refresh();
+    } catch (e) { flash(e.response?.data?.error || e.message); }
+    finally { setDeciding(false); }
   };
 
-  const onWithdraw = () => {
-    if (!pursuit?.approval) return;
-    mutateWithdraw(pursuit.id, { demo });
-    flash(pmText("Approval withdrawn.", "تم سحب الموافقة.", isAr));
-    refresh();
+  const onWithdraw = async () => {
+    if (!pursuit?.approval || !canWithdraw) return;
+    setDeciding(true);
+    try {
+      await mutateWithdraw(pursuit.id, { demo });
+      flash(pmText("Approval withdrawn.", "تم سحب الموافقة.", isAr));
+      refresh();
+    } catch (e) { flash(e.response?.data?.error || e.message); }
+    finally { setDeciding(false); }
   };
 
   const onSetApprover = (value) => {
-    if (!pursuit || locked) return;
+    if (!pursuit || locked || !mayAssign) return;
     mutateUpdateTeam(pursuit.id, { approver: String(value || "").trim() }, { demo });
     refresh();
   };
@@ -332,7 +345,7 @@ export default function ColorTeamReviewsPage() {
         type: newType,
         sections,
         criteria,
-        team: { writers: [], reviewers: [], approver: "approver" },
+        team: { writers: [], reviewers: [], approver: trial ? (mayAssign ? actor?.email : "") : "approver" },
       },
       { demo },
     );
@@ -797,7 +810,7 @@ export default function ColorTeamReviewsPage() {
                   ) : null}
                 </div>
 
-                {!locked && (
+                {!locked && mayAssign && (
                   <div className="mt-3 max-w-sm">
                     <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                       {pmText("Approver", "المعتمد", isAr)}
@@ -806,7 +819,7 @@ export default function ColorTeamReviewsPage() {
                       className={`${GRANARY_INPUT} mt-1`}
                       value={pursuit.team.approver || ""}
                       onChange={(e) => onSetApprover(e.target.value)}
-                      placeholder={pmText("Name or email", "الاسم أو البريد", isAr)}
+                      placeholder={pmText(trial ? "Approver account email" : "Name or email", "البريد الإلكتروني للمعتمد", isAr)}
                     />
                   </div>
                 )}
@@ -844,7 +857,7 @@ export default function ColorTeamReviewsPage() {
                         <FiDownload />{" "}
                         {pmText("Download submission packet", "تنزيل حزمة التقديم", isAr)}
                       </button>
-                      <button type="button" className={GRANARY_BTN_SECONDARY} onClick={onWithdraw}>
+                      <button type="button" className={GRANARY_BTN_SECONDARY} disabled={!canWithdraw} onClick={onWithdraw}>
                         <FiUnlock /> {pmText("Withdraw approval", "سحب الموافقة", isAr)}
                       </button>
                     </>
@@ -866,8 +879,8 @@ export default function ColorTeamReviewsPage() {
                       {!canSign && (
                         <span className="text-xs text-slate-500">
                           {pmText(
-                            "Complete all gates and close majors to enable sign-off.",
-                            "أكمل كل البوابات وأغلق الملاحظات الرئيسية لتفعيل الاعتماد.",
+                            !mayApprove ? "Your role cannot approve reviews." : !assigned ? "Only the assigned approver can sign." : "Complete all gates and close majors to enable sign-off.",
+                            mayApprove ? "أكمل كل البوابات وأغلق الملاحظات الرئيسية لتفعيل الاعتماد." : "لا يسمح دورك باعتماد المراجعات.",
                             isAr,
                           )}
                         </span>

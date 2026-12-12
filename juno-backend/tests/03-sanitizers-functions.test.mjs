@@ -6,6 +6,14 @@ import { sanitizeRichHtml } from "../../src/utils/sanitizeHtml.js";
 import { normalizeBriefKey } from "../grantBriefService.js";
 import stripeWebhook from "../../website/netlify/functions/stripe-webhook.mjs";
 import checkoutFn from "../../website/netlify/functions/checkout.mjs";
+import paymentMethodsFn from "../../website/netlify/functions/payment-methods.mjs";
+import {
+  DEFAULT_PAYMENT_METHOD,
+  isStubMethod,
+  isStripeRoutedMethod,
+  normalizePaymentMethodId,
+  resolvePaymentMethods,
+} from "../../website/netlify/functions/payments/methods.mjs";
 
 test("client sanitizeRichHtml strips XSS vectors while keeping safe formatting", () => {
   const dirty =
@@ -60,11 +68,11 @@ test("stripe-webhook rejects invalid signatures, non-POST, and malformed JSON", 
   );
   assert.equal(rMalformed.status, 400);
 
-  // Valid signed event -> 200
+  // A valid unrelated event needs no subscription reconciliation.
   const goodBody = JSON.stringify({
     id: "evt_test_1",
-    type: "customer.subscription.updated",
-    data: { object: { id: "sub_1", customer: "cus_1", status: "active" } },
+    type: "customer.updated",
+    data: { object: { id: "cus_1" } },
   });
   const sigGood = crypto
     .createHmac("sha256", process.env.STRIPE_WEBHOOK_SECRET)
@@ -80,7 +88,45 @@ test("stripe-webhook rejects invalid signatures, non-POST, and malformed JSON", 
   assert.equal(rGood.status, 200);
 });
 
-test("checkout function enforces method, origin allowlist, and valid plan", async () => {
+test("payment methods catalog resolves live, via_stripe, and stub statuses", () => {
+  const withStripe = resolvePaymentMethods({ STRIPE_SECRET_KEY: "sk_test_x" });
+  assert.equal(withStripe.length, 6);
+  assert.equal(withStripe[0].id, "paypal");
+  assert.equal(withStripe[1].id, "stripe");
+  assert.equal(withStripe[1].status, "live");
+  assert.equal(withStripe[2].id, "apple_pay");
+  assert.equal(withStripe[2].status, "via_stripe");
+  assert.equal(withStripe[5].id, "visa");
+  assert.equal(withStripe[5].label, "Visa");
+  assert.equal(withStripe.find((m) => m.id === "square").status, "stub");
+  const stubsWithKeys = resolvePaymentMethods({ PAYPAL_CLIENT_ID: "configured", SQUARE_ACCESS_TOKEN: "configured", STAX_API_KEY: "configured" }).filter(m => isStubMethod(m.id));
+  assert.ok(stubsWithKeys.every(m => !m.available && m.status === "stub"));
+  assert.equal(normalizePaymentMethodId("Apple Pay"), "apple_pay");
+  assert.equal(normalizePaymentMethodId("visa_preferred"), "visa");
+  assert.equal(normalizePaymentMethodId("nope"), DEFAULT_PAYMENT_METHOD);
+  assert.equal(isStripeRoutedMethod("visa"), true);
+  assert.equal(isStubMethod("paypal"), true);
+});
+
+test("payment-methods API returns catalog without secrets", async () => {
+  process.env.STRIPE_SECRET_KEY = "sk_test_dummy";
+  const rGet = await paymentMethodsFn(
+    new Request("https://junorfp.com/api/payment-methods", { method: "GET" }),
+  );
+  assert.equal(rGet.status, 200);
+  const body = await rGet.json();
+  assert.equal(Array.isArray(body.methods), true);
+  assert.equal(body.methods.length, 6);
+  assert.equal(body.stripeConfigured, true);
+  assert.equal(JSON.stringify(body).includes("sk_test"), false);
+
+  const rPost = await paymentMethodsFn(
+    new Request("https://junorfp.com/api/payment-methods", { method: "POST" }),
+  );
+  assert.equal(rPost.status, 405);
+});
+
+test("checkout function enforces method, origin allowlist, valid plan, and paymentMethod", async () => {
   process.env.STRIPE_SECRET_KEY = "sk_test_dummy";
   process.env.URL = "https://junorfp.com";
 
@@ -104,4 +150,25 @@ test("checkout function enforces method, origin allowlist, and valid plan", asyn
     }),
   );
   assert.equal(rPlan.status, 400);
+
+  const rStub = await checkoutFn(
+    new Request("https://junorfp.com/api/checkout", {
+      method: "POST",
+      headers: { origin: "https://junorfp.com", "content-type": "application/json" },
+      body: JSON.stringify({ plan: "team", period: "monthly", paymentMethod: "paypal" }),
+    }),
+  );
+  assert.equal(rStub.status, 503);
+  const stubBody = await rStub.json();
+  assert.equal(stubBody.error, "provider_unavailable");
+  assert.equal(stubBody.provider, "paypal");
+
+  const rSquare = await checkoutFn(
+    new Request("https://junorfp.com/api/checkout", {
+      method: "POST",
+      headers: { origin: "https://junorfp.com", "content-type": "application/json" },
+      body: JSON.stringify({ plan: "team", period: "monthly", paymentMethod: "square" }),
+    }),
+  );
+  assert.equal(rSquare.status, 503);
 });

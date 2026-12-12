@@ -5,7 +5,6 @@ import { useLocalization } from "../../../hooks/useLocalization";
 import SidebarLanguageSwitcher from "../../../components/localization/SidebarLanguageSwitcher";
 import SmartTourButton from "../../../components/tours/SmartTourButton";
 import { clearCollabSession } from "../../rfp-collaboration/rfpCollabSession.js";
-import { clearTrialSession } from "../../../services/trialAuthSession.js";
 import { endTabSession } from "../../../services/tabSessionManager.js";
 import ThemeToggleButton from "../../../components/ui/ThemeToggleButton";
 import {
@@ -54,7 +53,6 @@ export default function Sidebar({
 
   const handleLogout = () => {
     clearCollabSession();
-    clearTrialSession();
     endTabSession({ clearSharedAuth: true, broadcast: true });
     navigate("/login", { replace: true });
   };

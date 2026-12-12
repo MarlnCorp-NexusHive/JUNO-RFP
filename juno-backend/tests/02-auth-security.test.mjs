@@ -71,7 +71,7 @@ test("trial signup -> confirm -> async password verify -> O(1) session -> revoke
   assert.equal(resolveSession(token), null);
 });
 
-test("unverified re-signup cannot rename a shared tenant", () => {
+test("public signup cannot join by company name or replace an unverified user's password", () => {
   const first = registerTrialSignup({
     contactName: "Owner One",
     email: "owner@sharedco.com",
@@ -80,21 +80,20 @@ test("unverified re-signup cannot rename a shared tenant", () => {
     privacyAccepted: true,
   });
 
-  // Second unverified teammate joins the same pending tenant, then re-submits signup with an altered name
-  registerTrialSignup({
+  assert.throws(() => registerTrialSignup({
     contactName: "Teammate Two",
     email: "two@sharedco.com",
     password: "Password123!",
     companyName: "SharedCo Inc",
     privacyAccepted: true,
-  });
-  registerTrialSignup({
+  }), { code: "membership_required" });
+  assert.throws(() => registerTrialSignup({
     contactName: "Teammate Two",
-    email: "two@sharedco.com",
+    email: "owner@sharedco.com",
     password: "Password456!",
     companyName: "Hacked Name LLC",
     privacyAccepted: true,
-  });
+  }), { code: "email_taken" });
 
   const tenant = findTenantById(first.tenant.id);
   assert.equal(tenant.name, "SharedCo Inc", "Shared tenant must NOT be renamed by unverified re-signup");

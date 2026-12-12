@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useTrialCollabT } from "../../rfp-collaboration/useTrialCollabT.js";
@@ -2106,7 +2107,7 @@ export default function ProposalManagerWorkspace() {
                             <button
                               type="button"
                               onClick={() => setShowExportModal(true)}
-                              disabled={workspaceDocExporting || styledDocExporting}
+                              disabled={!canAccess("exportDocx") || workspaceDocExporting || styledDocExporting}
                               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-sm font-medium"
                             >
                               {workspaceDocExporting || styledDocExporting
@@ -2181,7 +2182,7 @@ export default function ProposalManagerWorkspace() {
                     <button
                       type="button"
                       onClick={() => void handleDownloadWorkspaceDocument()}
-                      disabled={workspaceDocExporting || styledDocExporting || !workspaceDocId}
+                      disabled={!canAccess("exportDocx") || workspaceDocExporting || styledDocExporting || !workspaceDocId}
                       className="mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] bg-[#3D4F66] hover:bg-[#2A3548] disabled:opacity-50 text-white text-sm font-semibold shadow-none transition dark:bg-[#8FA3B8] dark:text-[#0B1017] dark:hover:bg-[#B8C5D6]"
                     >
                       {workspaceDocExporting
@@ -2325,7 +2326,7 @@ export default function ProposalManagerWorkspace() {
                       className="mt-1"
                       checked={emailKind === "simple"}
                       onChange={() => setEmailKind("simple")}
-                      disabled={!workspaceDocId}
+                      disabled={!workspaceDocId || !canAccess("exportDocx")}
                     />
                     <span>
                       <span className="font-medium">

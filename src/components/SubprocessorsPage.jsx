@@ -6,7 +6,10 @@ const ROWS = [
   { name: "Render", purpose: "Application API hosting & persistent disk", data: "Account, workspace, session data" },
   { name: "OpenAI API", purpose: "AI drafting / extraction (no public-model training)", data: "Prompt/document excerpts (PII-redacted where patterns match)" },
   { name: "Resend", purpose: "Transactional email", data: "Email address, name, confirmation/reset links" },
-  { name: "Stripe", purpose: "Payments (when enabled)", data: "Billing contact & payment metadata" },
+  { name: "Stripe", purpose: "Payments — cards, Apple Pay, Visa (when enabled)", data: "Billing contact & payment metadata" },
+  { name: "PayPal", purpose: "Payments (when enabled)", data: "Billing contact & payment metadata" },
+  { name: "Square", purpose: "Payments (when enabled)", data: "Billing contact & payment metadata" },
+  { name: "Stax", purpose: "Payments (when enabled)", data: "Billing contact & payment metadata" },
 ];
 
 export default function SubprocessorsPage() {

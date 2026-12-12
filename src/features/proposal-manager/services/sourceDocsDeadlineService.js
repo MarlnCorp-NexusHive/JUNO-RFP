@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 import { extractFromFile } from "./extractFromDocument.js";
 import {
   extractImportantDatesFromDocument,
@@ -81,7 +82,7 @@ export function listSourceDocDeadlines() {
 }
 
 export async function syncSourceDocDeadlineToCalendar(item, present = true) {
-  if (!canUseTrialFeatures() || !item?.id) return;
+  if (!canAccess("teamCalendar") || !canUseTrialFeatures() || !item?.id) return;
   if (!present) {
     try {
       await calendarApi.deleteEvent(item.id);

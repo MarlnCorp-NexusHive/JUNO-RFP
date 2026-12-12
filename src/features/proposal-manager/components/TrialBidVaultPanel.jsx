@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -411,12 +412,12 @@ export default function TrialBidVaultPanel({ isArabic = false }) {
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link
+                    {canAccess("scoring") && <Link
                       to={`/app/scoring?vaultId=${encodeURIComponent(s.id)}`}
                       className="inline-flex items-center gap-1 text-xs font-medium text-violet-700 dark:text-violet-300"
                     >
                       <FiAward /> {label("Score", "تقييم")}
-                    </Link>
+                    </Link>}
                     <button
                       type="button"
                       className="text-blue-600"

@@ -1,3 +1,4 @@
+import { canAccess } from "../../../services/entitlements.js";
 const STORAGE_KEY = "juno_nav_mode";
 const EVENT = "juno-nav-mode-changed";
 
@@ -34,7 +35,7 @@ export function isGuidedNav() {
 
 /** Default landing path for Proposal Manager sessions. */
 export function proposalManagerLandingPath() {
-  return isGuidedNav() ? "/app/home" : "/app/dashboard";
+  return isGuidedNav() || !canAccess("executiveDashboard") ? "/app/home" : "/app/dashboard";
 }
 
 export function subscribeNavMode(listener) {
